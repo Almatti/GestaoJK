@@ -54,3 +54,19 @@ select t_expect_error($$select import_order_pdf(jsonb_build_object('customer_id'
 -- 5) sem permissão de pedidos: não importa (técnico)
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
 select t_expect_error($$select import_order_pdf(jsonb_build_object('customer_id', (select cust from ctx), 'external_ref', 'PED-TESTE-0006', 'items', jsonb_build_array(jsonb_build_object('product_id', (select product from ctx), 'quantity', 1, 'unit_price', 300))))$$, 'usuário sem permissão de pedidos não importa');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+-- 6) taxa do boleto: pedido de 300 com taxa de 2,99 exige boleto de 302,99
+update settings set value = '2.99'::jsonb where key = 'boletos.fee_amount';
+create temp table bol3 as select create_boleto((select cust from ctx), null,
+  '{"document_number":"74","issue_date":"2099-11-28","due_date":"2099-12-05","original_amount":"302.99"}'::jsonb, 'Boleto 74 (taxa)') r;
+create temp table bol4 as select create_boleto((select cust from ctx), null,
+  '{"document_number":"75","issue_date":"2099-11-28","due_date":"2099-12-05","original_amount":"300"}'::jsonb, 'Boleto 75 (sem taxa)') r;
+create temp table imp3 as select import_order_pdf(jsonb_build_object(
+  'customer_id', (select cust from ctx), 'external_ref', 'PED-TESTE-0007', 'payment_method', 'boleto',
+  'boleto_id', (select (r->>'boleto_id')::uuid from bol3),
+  'items', jsonb_build_array(jsonb_build_object('product_id', (select product from ctx), 'keg_size_id', (select keg from ctx),
+            'quantity', 1, 'liters_per_unit', 30, 'unit_price', 300)))) r;
+select t_assert((select (r->>'boleto_linked')::boolean from imp3), 'pedido de 300 com boleto de 302,99 (taxa 2,99) é aceito');
+select t_expect_error($$select import_order_pdf(jsonb_build_object('customer_id', (select cust from ctx), 'external_ref', 'PED-TESTE-0008', 'boleto_id', (select (r->>'boleto_id')::uuid from bol4), 'items', jsonb_build_array(jsonb_build_object('product_id', (select product from ctx), 'quantity', 1, 'unit_price', 300))))$$, 'boleto sem a taxa é recusado quando há taxa configurada');
+update settings set value = '0'::jsonb where key = 'boletos.fee_amount';

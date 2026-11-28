@@ -2,6 +2,12 @@
 
 Formato baseado em Keep a Changelog; versões semânticas.
 
+## [0.4.2] — 28/11/2026
+### Adicionado
+- Taxa do boleto configurável (Configurações → Financeiro, `boletos.fee_amount`; em produção: R$ 2,99). O boleto de um pedido
+  de R$ 300,00 vale R$ 302,99. A importação de pedido exige que o boleto vinculado seja pedido + taxa e mostra o cálculo.
+- Migration 20261128005000_boleto_fee (atualiza `import_order_pdf`).
+
 ## [0.4.1] — 28/11/2026
 ### Adicionado
 - Pedidos: importação de PDF do pedido (ordem de serviço JK CHOPP). Lê número, data, cliente (CNPJ, contato, endereço),

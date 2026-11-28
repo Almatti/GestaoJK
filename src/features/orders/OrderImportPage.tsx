@@ -47,6 +47,8 @@ export function OrderImportPage() {
     select: 'id,document_number,original_amount,status,receivable_id,receivable:receivables(customer_id,order_id,status,paid_amount,amount,due_date)',
     filters: [{ column: 'status', op: 'eq', value: 'registrado' }], range: [0, 999]
   });
+  const feeQ = useList<Row>('settings', { select: 'key,value', filters: [{ column: 'key', op: 'eq', value: 'boletos.fee_amount' }] });
+  const boletoFee = Number(String(feeQ.data?.rows?.[0]?.value ?? 0)) || 0;
   const doc = digitsOnly(client.document);
   const existing = useList<Row>('customers', { select: 'id,name,document', filters: [{ column: 'document', op: 'eq', value: doc }] }, { enabled: doc.length === 14 });
 
@@ -128,7 +130,8 @@ export function OrderImportPage() {
   const itemsReady = items.length > 0 && items.every((i) => i.product_id && Number(i.quantity) > 0 && Number(i.unit_price) >= 0 && Number(i.liters || 1) > 0);
   const clientReady = client.mode === 'existente' ? !!client.id : client.name.trim().length > 1 && doc.length === 14;
   const selectedBoleto = customerBoletos.find((b) => String(b.id) === boletoId);
-  const boletoMismatch = selectedBoleto ? Math.abs(Number(selectedBoleto.original_amount ?? 0) - total) > 0.01 : false;
+  const expectedBoleto = total + boletoFee;
+  const boletoMismatch = selectedBoleto ? Math.abs(Number(selectedBoleto.original_amount ?? 0) - expectedBoleto) > 0.01 : false;
   const canSave = can('pedidos', 'create') && !!parsed?.orderNumber && itemsReady && clientReady && !boletoMismatch && !saving && !reading;
 
   const save = async () => {
@@ -253,7 +256,7 @@ export function OrderImportPage() {
                   <div className="md:col-span-2"><TextInput label="Valor unit. (R$)" inputMode="decimal" value={it.unit_price} onChange={(e) => setItems((l) => l.map((x, i) => i === idx ? { ...x, unit_price: e.target.value } : x))} /></div>
                 </div>))}
             </div>
-            <p className="mt-3 text-sm text-cocoa-700">Total do pedido: <strong className="text-cocoa-900">{formatReais(total)}</strong></p>
+            <p className="mt-3 text-sm text-cocoa-700">Total do pedido: <strong className="text-cocoa-900">{formatReais(total)}</strong>{boletoFee > 0 && <> · com boleto (taxa {formatReais(boletoFee)}): <strong className="text-cocoa-900">{formatReais(expectedBoleto)}</strong></>}</p>
           </Card>
         </div>
 
@@ -264,8 +267,8 @@ export function OrderImportPage() {
               : <div className="space-y-3">
                 <SelectInput label="Boleto deste cliente" value={boletoId} placeholder="Sem boleto (não vincular)" onChange={(e) => setBoletoId(e.target.value)}
                   options={customerBoletos.map((b) => ({ value: String(b.id), label: `Nº ${String(b.document_number ?? '—')} · ${formatReais(Number(b.original_amount))}` }))} />
-                {selectedBoleto && boletoMismatch && <Alert tone="danger">O valor do boleto ({formatReais(Number(selectedBoleto.original_amount))}) não confere com o total do pedido ({formatReais(total)}).</Alert>}
-                {selectedBoleto && !boletoMismatch && <Alert tone="success">O boleto vira o título deste pedido. Não será gerada outra cobrança.</Alert>}
+                {selectedBoleto && boletoMismatch && <Alert tone="danger">O boleto ({formatReais(Number(selectedBoleto.original_amount))}) não confere com o pedido + taxa: esperado {formatReais(expectedBoleto)}.</Alert>}
+                {selectedBoleto && !boletoMismatch && <Alert tone="success">O boleto vira o título deste pedido ({formatReais(total)} + taxa {formatReais(boletoFee)} = {formatReais(expectedBoleto)}). Não será gerada outra cobrança.</Alert>}
               </div>}
             {parsed.boletoCode && <p className="mt-3 text-xs text-cocoa-700">O PDF indica o boleto nº {parsed.boletoCode}.</p>}
           </Card>
