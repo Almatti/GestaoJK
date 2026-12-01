@@ -310,7 +310,7 @@ function BoletoDetail({ b, r, situation, onClose }: { b: Row; r?: Row; situation
 
         <div className="flex flex-wrap gap-2">
           {open && (can('financeiro', 'create') || can('cobranca', 'edit')) && <Button icon={<CheckCircle2 className="size-4" />} onClick={() => setReceipt(true)}>Registrar pagamento</Button>}
-          {(r?.status === 'pago' || b.status === 'liquidado') && can('cobranca', 'view') && <Button variant="secondary" icon={<FileText className="size-4" />} onClick={async () => {
+          {(r?.status === 'pago' || b.status === 'liquidado' || !!p) && can('cobranca', 'view') && <Button variant="secondary" icon={<FileText className="size-4" />} onClick={async () => {
             try { await generateAnuenciaForBoleto(b, p?.notary_office ? String(p.notary_office) : null); toast('Carta de anuência gerada.'); }
             catch (e) { toast(friendlyError(e), 'danger'); }
           }}>Carta de anuência (PDF)</Button>}
