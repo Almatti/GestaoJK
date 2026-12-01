@@ -9,6 +9,7 @@ import { Alert, Badge, EmptyState, LoadingBlock, friendlyError } from '@/compone
 import { Attachments } from '@/components/ui/Attachments';
 import { ReceiptDialog, METHODS } from './ReceiptDialog';
 import { buildBoletosReportPdf } from '@/lib/pdfRelatorioBoletos';
+import { generateAnuenciaForBoleto } from '@/lib/anuenciaBoleto';
 import { downloadPdf } from '@/lib/pdfAnuencia';
 import { ProtestDialog } from './ProtestsPage';
 import { useProtestMap } from './ReceivableStatusBadge';
@@ -309,6 +310,10 @@ function BoletoDetail({ b, r, situation, onClose }: { b: Row; r?: Row; situation
 
         <div className="flex flex-wrap gap-2">
           {open && (can('financeiro', 'create') || can('cobranca', 'edit')) && <Button icon={<CheckCircle2 className="size-4" />} onClick={() => setReceipt(true)}>Registrar pagamento</Button>}
+          {(r?.status === 'pago' || b.status === 'liquidado') && can('cobranca', 'view') && <Button variant="secondary" icon={<FileText className="size-4" />} onClick={async () => {
+            try { await generateAnuenciaForBoleto(b, p?.notary_office ? String(p.notary_office) : null); toast('Carta de anuência gerada.'); }
+            catch (e) { toast(friendlyError(e), 'danger'); }
+          }}>Carta de anuência (PDF)</Button>}
           {p && situation.key === 'pago_em_protesto' && notaryReleasePath(p.status as ProtestStatus).length > 0 && can('cobranca', 'edit') && <Button icon={<CheckCircle2 className="size-4" />} onClick={releaseNotary}>Cliente deu baixa no cartório</Button>}
           {p ? <Button variant="secondary" icon={<Landmark className="size-4" />} onClick={() => setProtestOpen(true)}>{situation.key === 'pago_em_protesto' || situation.key === 'protesto' ? 'Cartório / carta de anuência' : `Protesto: ${PROTEST_STATUS[p.status as ProtestStatus]}`}</Button>
             : <>
