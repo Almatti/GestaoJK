@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Copy, ScanLine, FileUp, Search, Download, CheckCircle2, Landmark, Ban, Archive, RotateCcw, CalendarClock, Wrench } from 'lucide-react';
+import { Plus, Copy, ScanLine, FileUp, Search, Download, CheckCircle2, Landmark, Ban, Archive, RotateCcw, CalendarClock, Wrench, ArrowDownAZ, ArrowUpAZ } from 'lucide-react';
 import { useList, db, useInvalidateAll } from '@/data/hooks';
 import type { Row } from '@/data/types';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -49,6 +49,7 @@ export function BoletosPage() {
   const [detail, setDetail] = useState<string | null>(null);
   const [filter, setFilter] = useState<BoletoFilter>('todos');
   const [q, setQ] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const boletos = useList<Row>('boletos', { order: [{ column: 'due_date' }], range: [0, 1999] });
   const recv = useList<Row>('receivables_view', { range: [0, 4999] });
   const pdfs = useList<Row>('attachments', { select: 'entity_id', filters: [{ column: 'entity_type', op: 'eq', value: 'boleto' }, { column: 'archived_at', op: 'is', value: null }], range: [0, 4999] });
@@ -63,7 +64,15 @@ export function BoletosPage() {
     return { b, r, s: boletoSituation(b, r, protests.get(String(b.receivable_id)) ?? 'nao_encaminhado', hol) };
   });
   const term = q.trim().toLowerCase();
-  const visible = rows.filter(({ b, r, s }) => (filter === 'todos' || s.key === filter) && (!term || [b.document_number, b.your_number, b.our_number, b.digitable_line, r?.customer_name, r?.customer_trade_name].some((x) => String(x ?? '').toLowerCase().includes(term))));
+  // Ordenação pelo número do boleto (numérico: 2 vem antes de 10). Sem número, vai para o fim.
+  const boletoNumber = (b: Row) => { const n = parseInt(String(b.document_number ?? '').replace(/\D/g, ''), 10); return Number.isNaN(n) ? Infinity : n; };
+  const visible = rows
+    .filter(({ b, r, s }) => (filter === 'todos' || s.key === filter) && (!term || [b.document_number, b.your_number, b.our_number, b.digitable_line, r?.customer_name, r?.customer_trade_name].some((x) => String(x ?? '').toLowerCase().includes(term))))
+    .sort((x, y) => {
+      const a = boletoNumber(x.b), c = boletoNumber(y.b);
+      const diff = a === c ? 0 : a < c ? -1 : 1;
+      return sortDir === 'asc' ? diff : -diff;
+    });
   const count = (k: BoletoFilter) => (k === 'todos' ? rows.length : rows.filter((x) => x.s.key === k).length);
   const current = rows.find((x) => String(x.b.id) === detail);
   return (
@@ -75,6 +84,12 @@ export function BoletosPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-cocoa-700" aria-hidden />
           <input className="input w-full pl-9" placeholder="Buscar por nº do documento, seu número, nosso número, linha ou cliente" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar boleto" />
         </div>
+      </div>
+      <div className="mb-2 flex justify-end">
+        <Button size="sm" variant="secondary" icon={sortDir === 'asc' ? <ArrowDownAZ className="size-4" /> : <ArrowUpAZ className="size-4" />}
+          onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))} aria-label="Inverter ordem dos boletos">
+          Nº do boleto: {sortDir === 'asc' ? 'crescente (1 → n)' : 'decrescente (n → 1)'}
+        </Button>
       </div>
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
         {FILTERS.map(([k, label]) => (
