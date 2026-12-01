@@ -12,6 +12,7 @@ import { getDataClient } from '@/data/client';
 import { SetupPage } from '@/features/auth/SetupPage';
 import { PendingPage } from '@/features/auth/PendingPage';
 import { PwaUpdatePrompt } from '@/components/layout/PwaUpdatePrompt';
+import { ChunkErrorFallback } from '@/components/layout/ChunkErrorFallback';
 import type { Resource } from '@/domain/permissions';
 import { ShieldAlert } from 'lucide-react';
 
@@ -101,6 +102,7 @@ const createRouter = import.meta.env.VITE_ROUTER === 'hash' ? createHashRouter :
 const router = createRouter([
   {
     element: <Protected />,
+    errorElement: <ChunkErrorFallback />,
     children: [
       { path: '/', element: g('dashboard', <Dashboard />) },
       { path: '/notificacoes', element: g('organizacao', <Notifications />) },
