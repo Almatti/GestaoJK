@@ -2,6 +2,12 @@
 
 Formato baseado em Keep a Changelog; versões semânticas.
 
+## [0.4.3] — 01/12/2026
+### Adicionado
+- Declaração de anuência em PDF no formato do modelo 30091 (mesmo texto, layout e posições). Só mudam os dados
+  do declarante, do pagador e dos títulos. Sem assinatura digital: o bloco de assinatura fica em branco para preenchimento.
+- Relatório de boletos em PDF por situação (todos, em aberto, vencido, protesto, pago, etc.), com totais.
+
 ## [0.4.2] — 28/11/2026
 ### Adicionado
 - Taxa do boleto configurável (Configurações → Financeiro, `boletos.fee_amount`; em produção: R$ 2,99). O boleto de um pedido

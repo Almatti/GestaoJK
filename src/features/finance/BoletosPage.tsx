@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Copy, ScanLine, FileUp, Search, Download, CheckCircle2, Landmark, Ban, Archive, RotateCcw, CalendarClock, Wrench, ArrowDownAZ, ArrowUpAZ } from 'lucide-react';
+import { Plus, Copy, ScanLine, FileUp, Search, Download, CheckCircle2, Landmark, Ban, Archive, RotateCcw, CalendarClock, Wrench, ArrowDownAZ, ArrowUpAZ, FileText } from 'lucide-react';
 import { useList, db, useInvalidateAll } from '@/data/hooks';
 import type { Row } from '@/data/types';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { Alert, Badge, EmptyState, LoadingBlock, friendlyError } from '@/components/ui/Feedback';
 import { Attachments } from '@/components/ui/Attachments';
 import { ReceiptDialog, METHODS } from './ReceiptDialog';
+import { buildBoletosReportPdf } from '@/lib/pdfRelatorioBoletos';
+import { downloadPdf } from '@/lib/pdfAnuencia';
 import { ProtestDialog } from './ProtestsPage';
 import { useProtestMap } from './ReceivableStatusBadge';
 import { PROTEST_STATUS, type ProtestStatus } from '@/domain/collections';
@@ -50,6 +52,7 @@ export function BoletosPage() {
   const [filter, setFilter] = useState<BoletoFilter>('todos');
   const [q, setQ] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [reportFilter, setReportFilter] = useState<BoletoFilter>('todos');
   const boletos = useList<Row>('boletos', { order: [{ column: 'due_date' }], range: [0, 1999] });
   const recv = useList<Row>('receivables_view', { range: [0, 4999] });
   const pdfs = useList<Row>('attachments', { select: 'entity_id', filters: [{ column: 'entity_type', op: 'eq', value: 'boleto' }, { column: 'archived_at', op: 'is', value: null }], range: [0, 4999] });
@@ -73,6 +76,31 @@ export function BoletosPage() {
       const diff = a === c ? 0 : a < c ? -1 : 1;
       return sortDir === 'asc' ? diff : -diff;
     });
+  const generateReport = async () => {
+    const pick = rows.filter((x) => reportFilter === 'todos' || x.s.key === reportFilter);
+    if (!pick.length) return toast('Nenhum boleto nesta situação.', 'warning');
+    const ordered = [...pick].sort((x, y) => {
+      const a = boletoNumber(x.b), c = boletoNumber(y.b);
+      const diff = a === c ? 0 : a < c ? -1 : 1;
+      return sortDir === 'asc' ? diff : -diff;
+    });
+    const label = FILTERS.find(([k]) => k === reportFilter)?.[1] ?? 'Todos';
+    const bytes = await buildBoletosReportPdf({
+      title: `Boletos · ${label}`,
+      subtitle: `${ordered.length} boleto(s) · situação: ${label}`,
+      generatedAt: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
+      rows: ordered.map(({ b, r, s }) => ({
+        numero: String(b.document_number ?? '—'),
+        cliente: String(r?.customer_trade_name ?? r?.customer_name ?? '—'),
+        vencimento: formatDateBR(String(b.due_date)),
+        valor: Number(b.original_amount ?? 0),
+        saldo: Number(r?.outstanding ?? b.original_amount ?? 0),
+        situacao: s.label
+      }))
+    });
+    downloadPdf(bytes, `Relatorio_boletos_${reportFilter}.pdf`);
+  };
+
   const count = (k: BoletoFilter) => (k === 'todos' ? rows.length : rows.filter((x) => x.s.key === k).length);
   const current = rows.find((x) => String(x.b.id) === detail);
   return (
@@ -85,7 +113,11 @@ export function BoletosPage() {
           <input className="input w-full pl-9" placeholder="Buscar por nº do documento, seu número, nosso número, linha ou cliente" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar boleto" />
         </div>
       </div>
-      <div className="mb-2 flex justify-end">
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
+        <select className="input w-auto py-1.5 text-sm" value={reportFilter} onChange={(e) => setReportFilter(e.target.value as BoletoFilter)} aria-label="Situação do relatório">
+          {FILTERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        <Button size="sm" variant="secondary" icon={<FileText className="size-4" />} onClick={() => void generateReport()}>Relatório PDF</Button>
         <Button size="sm" variant="secondary" icon={sortDir === 'asc' ? <ArrowDownAZ className="size-4" /> : <ArrowUpAZ className="size-4" />}
           onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))} aria-label="Inverter ordem dos boletos">
           Nº do boleto: {sortDir === 'asc' ? 'crescente (1 → n)' : 'decrescente (n → 1)'}

@@ -12,8 +12,8 @@ import { useToast } from '@/components/ui/Toast';
 import { PROTEST_STATUS, PROTEST_TRANSITIONS, combinedStatus, type FinancialStatus, type ProtestStatus } from '@/domain/collections';
 import { formatReais } from '@/domain/money';
 import { formatDateBR, todaySP } from '@/domain/dates';
-import { formatDocument } from '@/domain/documents';
-import { printDocument, escHtml } from '@/lib/export';
+import { buildAnuenciaModel, type Address } from '@/domain/anuencia';
+import { buildAnuenciaPdf, downloadPdf } from '@/lib/pdfAnuencia';
 import { exportCsv } from '@/lib/export';
 
 export function ProtestsPage() {
@@ -94,7 +94,6 @@ export function ProtestDialog({ protest, receivable, onClose }: { protest: Row; 
   const boleto = useList<Row>('boletos', { filters: [{ column: 'receivable_id', op: 'eq', value: protest.receivable_id }] });
   const company = useList<Row>('company', {});
   const customer = useList<Row>('customers', { filters: [{ column: 'id', op: 'eq', value: receivable?.customer_id }] }, { enabled: !!receivable });
-  const templates = useList<Row>('document_templates', { filters: [{ column: 'key', op: 'eq', value: 'anuencia' }] });
   const status = protest.status as ProtestStatus;
   const [next, setNext] = useState<ProtestStatus | ''>('');
   const [f, setF] = useState({ notary_office: String(protest.notary_office ?? ''), protocol_number: String(protest.protocol_number ?? ''), protested_at: String(protest.protested_at ?? ''), fees_informed: String(protest.fees_informed ?? ''), notes: '' });
@@ -117,20 +116,18 @@ export function ProtestDialog({ protest, receivable, onClose }: { protest: Row; 
   const generateAnuence = async () => {
     const co = company.data?.rows[0] ?? {};
     const cu = customer.data?.rows[0] ?? {};
-    const b = boleto.data?.rows[0] ?? {};
-    const addr = co.address as Record<string, string> | null;
-    const body = String(templates.data?.rows[0]?.body ?? 'Modelo de anuência não encontrado (document_templates.anuencia).');
-    const map: Record<string, string> = {
-      NOME_EMPRESA: String(co.legal_name ?? ''), DOCUMENTO_EMPRESA: formatDocument(co.document as string) || '[CNPJ DA EMPRESA]', ENDERECO_EMPRESA: addr ? Object.values(addr).filter(Boolean).join(', ') : '[ENDEREÇO]',
-      CIDADE_EMPRESA: addr?.city ?? '[CIDADE]', NOME_CLIENTE: String(cu.name ?? receivable?.customer_name ?? ''), DOCUMENTO_CLIENTE: formatDocument(cu.document as string) || '[DOCUMENTO]',
-      NUMERO_DOCUMENTO: String(b.document_number ?? receivable?.description ?? ''), SEU_NUMERO: String(b.your_number ?? '—'), NOSSO_NUMERO: String(b.our_number ?? '—'),
-      DATA_EMISSAO: formatDateBR((b.issue_date ?? receivable?.issue_date) as string), DATA_VENCIMENTO: formatDateBR(receivable?.due_date as string), VALOR_ORIGINAL: formatReais((b.original_amount ?? receivable?.amount) as number),
-      CARTORIO: f.notary_office || '—', PROTOCOLO: f.protocol_number || '—', DATA_ATUAL: new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: 'long', year: 'numeric' })
-    };
-    const text = body.replace(/\[([A-Z_]+)\]/g, (m, k: string) => map[k] ?? m);
+    const b = boleto.data?.rows[0];
+    if (!b) return toast('Este título não tem boleto registrado: a declaração usa os dados do boleto.', 'warning');
     try {
-      await db().insert('anuence_documents', { protest_id: protest.id, generated_text: text });
-      printDocument('Declaração de anuência', `<div class="doc">${escHtml(text)}</div>`);
+      const model = buildAnuenciaModel({
+        company: { legal_name: co.legal_name as string, document: co.document as string, state_registration: co.state_registration as string, address: co.address as Address },
+        payer: { name: cu.name as string, document: cu.document as string, address: { street: cu.street as string, number: cu.number as string, complement: cu.complement as string, district: cu.district as string, city: cu.city as string, state: cu.state as string, cep: cu.cep as string } },
+        titles: [{ documentNumber: String(b.document_number ?? ''), amount: Number(b.original_amount), ourNumber: String(b.our_number ?? ''), issueDate: String(b.issue_date), dueDate: String(b.due_date) }],
+        cartorio: f.notary_office || null
+      });
+      const bytes = await buildAnuenciaPdf(model);
+      await db().insert('anuence_documents', { protest_id: protest.id, generated_text: `Declaração de anuência (PDF) · boleto ${String(b.document_number ?? '')}` });
+      downloadPdf(bytes, `Anuencia_boleto_${String(b.document_number ?? protest.id)}.pdf`);
       invalidate();
     } catch (e) {
       toast(friendlyError(e), 'danger');
