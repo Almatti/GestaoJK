@@ -14,7 +14,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ORDER_KIND, ORDER_STATUS, canTransitionOrder, type OrderStatus } from '@/domain/orders';
 import { calculatePricing, checkMargin, PRICE_SOURCE_LABEL, type PriceSource } from '@/domain/pricing';
 import { formatReais, formatNumber, toCents, formatPercent } from '@/domain/money';
-import { formatDateTimeBR, todaySP } from '@/domain/dates';
+import { formatDateBR, formatDateTimeBR, todaySP } from '@/domain/dates';
 import { ORDER_TONE } from './OrdersPage';
 import { WhatsAppButton } from '@/features/finance/WhatsAppButton';
 import { Attachments } from '@/components/ui/Attachments';
@@ -46,12 +46,16 @@ export function OrderEditorPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteCancelOpen, setDeleteCancelOpen] = useState(false);
+  const [override, setOverride] = useState(false);
+  const [editReason, setEditReason] = useState('');
   const [busy, setBusy] = useState(false);
   const form = useForm<Header>({ defaultValues: { kind: 'ponto_fixo', customer_id: params.get('cliente') ?? '', partner_id: '', campaign_id: '', order_date: todaySP(), delivery_date: '', delivery_time: '', pickup_date: '', delivery_address: '', payment_method: 'boleto', installments: 1, first_due_date: '', discount: 0, freight: 0, equipment_needed: '', notes: '' } });
   const { register, watch, reset, handleSubmit, formState } = form;
   const customerId = watch('customer_id');
 
-  const editable = !id || ['orcamento', 'aguardando_confirmacao'].includes(String(order.data?.status));
+  const draft = !id || ['orcamento', 'aguardando_confirmacao'].includes(String(order.data?.status));
+  const editable = draft || override;
   const setting = (k: string, d: number | string) => settings.data?.rows.find((s) => s.key === k)?.value ?? d;
   const minMargin = Number(setting('commercial.min_margin_percent', 20));
   const taxPct = Number(setting('commercial.sales_tax_percent', 0));
@@ -103,6 +107,27 @@ export function OrderEditorPage() {
   const save = handleSubmit(async (h) => {
     if (!h.customer_id) return toast('Selecione o cliente.', 'warning');
     if (!items.length || items.some((i) => !i.product_id || i.quantity <= 0)) return toast('Inclua ao menos um item válido.', 'warning');
+    if (id && !draft) {
+      if (editReason.trim().length < 10) return toast('Informe a justificativa da alteração (mínimo 10 caracteres).', 'warning');
+      setBusy(true);
+      try {
+        const r = await db().rpc<{ has_receivable?: boolean }>('save_confirmed_order', {
+          p_order: id,
+          p_header: { delivery_date: h.delivery_date || null, delivery_time: h.delivery_time || null, pickup_date: h.pickup_date || null, delivery_address: h.delivery_address || null, notes: h.notes || null },
+          p_items: items.map((i) => ({ id: i.id ?? null, product_id: i.product_id, keg_size_id: i.keg_size_id || null, quantity: i.quantity, liters_per_unit: i.liters_per_unit, unit_price: i.unit_price, price_per_liter: i.price_per_liter ?? null, price_source: i.price_source || 'manual', unit_cost: i.unit_cost ?? 0, discount: i.discount || 0 })),
+          p_reason: editReason.trim()
+        });
+        invalidate();
+        setOverride(false);
+        setEditReason('');
+        if (r?.has_receivable) toast('Pedido atualizado. O título já emitido não foi recalculado: ajuste em Financeiro se necessário.', 'warning');
+        else toast('Pedido atualizado e registrado na auditoria.');
+      } catch (e) {
+        toast(friendlyError(e), 'danger');
+      }
+      setBusy(false);
+      return;
+    }
     setBusy(true);
     try {
       const header: Row = { ...h, installments: Number(h.installments) || 1, discount: Number(h.discount) || 0, freight: Number(h.freight) || 0 };
@@ -164,11 +189,26 @@ export function OrderEditorPage() {
           {id && customer && (customer.whatsapp || customer.phone) && o?.confirmed_at ? <WhatsAppButton phone={String(customer.whatsapp ?? customer.phone)} templateKey="confirmacao_pedido" values={{ NOME_CLIENTE: String(customer.trade_name ?? customer.name), NUMERO_PEDIDO: String(o.number), VALOR_ORIGINAL: formatReais(o.total as number) }} customerId={String(customer.id)} refType="order" refId={id} /> : null}
           {id && can('pedidos', 'create') && <Button variant="secondary" icon={<Copy className="size-4" />} onClick={duplicate}>Duplicar</Button>}
           {editable && can('pedidos', id ? 'edit' : 'create') && <Button variant="secondary" icon={<Save className="size-4" />} loading={busy} onClick={save}>Salvar</Button>}
-          {id && editable && can('pedidos', 'edit') && <Button icon={<CheckCircle2 className="size-4" />} disabled={formState.isDirty} title={formState.isDirty ? 'Salve as alterações antes' : undefined} onClick={() => setConfirmOpen(true)}>Confirmar pedido</Button>}
+          {id && draft && can('pedidos', 'edit') && <Button icon={<CheckCircle2 className="size-4" />} disabled={formState.isDirty} title={formState.isDirty ? 'Salve as alterações antes' : undefined} onClick={() => setConfirmOpen(true)}>Confirmar pedido</Button>}
         </>}
       />
 
-      {id && !editable && status !== 'cancelado' && status !== 'finalizado' && can('pedidos', 'edit') && (
+      {id && !draft && status !== 'cancelado' && can('pedidos', 'edit') && !override && (
+        <div className="mb-4 flex justify-end"><Button variant="secondary" size="sm" onClick={() => setOverride(true)}>Editar pedido confirmado</Button></div>
+      )}
+      {id && override && (
+        <Card className="mb-4" title="Edição de pedido confirmado">
+          <p className="mb-3 text-sm text-cocoa-700">Você pode alterar entrega, observações, itens e preços. A justificativa fica registrada na auditoria. Forma de pagamento, parcelas, vencimento, desconto e frete não mudam aqui. Títulos já emitidos não são recalculados automaticamente.</p>
+          <TextArea label="Justificativa da alteração" required value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="Ex.: cliente pediu ajuste de preço combinado por telefone" rows={2} />
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => { setOverride(false); setEditReason(''); }}>Cancelar edição</Button>
+          </div>
+        </Card>
+      )}
+      {id && status === 'cancelado' && can('pedidos', 'cancel') && <div className="mb-4 flex justify-end gap-2"><Button variant="ghost" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setDeleteCancelOpen(true)}>Excluir pedido cancelado</Button></div>}
+      {id && status === 'cancelado' && <ConfirmDialog open={deleteCancelOpen} onCancel={() => setDeleteCancelOpen(false)} title="Excluir pedido cancelado?" message="Só é possível se o pedido não tiver títulos, entregas ou lançamentos financeiros. Caso tenha, ele é preservado para auditoria." confirmLabel="Excluir" danger
+        onConfirm={async () => { try { await db().rpc('delete_cancelled_order', { p_order: id, p_reason: 'Exclusão solicitada pelo usuário na tela de pedidos' }); invalidate(); toast('Pedido cancelado excluído.'); navigate('/pedidos'); } catch (e) { toast(friendlyError(e), 'danger'); } setDeleteCancelOpen(false); }} />}
+      {id && !draft && status !== 'cancelado' && status !== 'finalizado' && can('pedidos', 'edit') && !override && (
         <Card className="mb-4" title="Avançar operação">
           <div className="flex flex-wrap gap-2">
             {nextStatuses.map((s) => <Button key={s} variant="soft" size="sm" icon={<ArrowRight className="size-4" />} onClick={() => setStatus(s)}>{ORDER_STATUS[s]}</Button>)}
@@ -177,9 +217,11 @@ export function OrderEditorPage() {
           <p className="mt-2 text-xs text-cocoa-700">Ao marcar como entregue, a reserva vira saída de estoque (FEFO) e os equipamentos passam à custódia do cliente.</p>
         </Card>
       )}
-      {id && editable && can('pedidos', 'cancel') && <div className="mb-4 flex justify-end gap-2"><Button variant="ghost" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setDeleteOpen(true)}>Excluir orçamento</Button></div>}
-      {id && editable && <ConfirmDialog open={deleteOpen} onCancel={() => setDeleteOpen(false)} title="Excluir orçamento?" message="O orçamento e seus itens serão apagados. Como ainda não foi confirmado, não há títulos, pagamentos nem estoque envolvidos." confirmLabel="Excluir" danger
+      {id && draft && can('pedidos', 'cancel') && <div className="mb-4 flex justify-end gap-2"><Button variant="ghost" size="sm" icon={<Trash2 className="size-4" />} onClick={() => setDeleteOpen(true)}>Excluir orçamento</Button></div>}
+      {id && draft && <ConfirmDialog open={deleteOpen} onCancel={() => setDeleteOpen(false)} title="Excluir orçamento?" message="O orçamento e seus itens serão apagados. Como ainda não foi confirmado, não há títulos, pagamentos nem estoque envolvidos." confirmLabel="Excluir" danger
         onConfirm={async () => { try { await db().rpc('delete_order_draft', { p_order: id, p_reason: 'Excluído pelo usuário' }); invalidate(); toast('Orçamento excluído.'); navigate('/pedidos'); } catch (e) { toast(friendlyError(e), 'danger'); } setDeleteOpen(false); }} />}
+
+      {id && <OrderFinancePanel orderId={id} />}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
@@ -328,5 +370,55 @@ function CancelDialog({ open, onClose, orderId }: { open: boolean; onClose: () =
       }}>
       <TextArea label="Motivo do cancelamento" value={reason} onChange={(e) => setReason(e.target.value)} required />
     </ConfirmDialog>
+  );
+}
+
+/** Títulos e boletos ligados ao pedido (somente leitura): mostra quando o pedido já está pago. */
+function OrderFinancePanel({ orderId }: { orderId: string }) {
+  const recs = useList<Row>('receivables', { filters: [{ column: 'order_id', op: 'eq', value: orderId }], order: [{ column: 'installment_no', ascending: true }] });
+  const rows = recs.data?.rows ?? [];
+  const recIds = rows.map((r) => String(r.id));
+  const boletos = useList<Row>('boletos', { filters: [{ column: 'receivable_id', op: 'in', value: recIds }] }, { enabled: recIds.length > 0 });
+  if (!recs.data) return null;
+  if (!rows.length) {
+    return <Card className="mb-4" title="Financeiro do pedido"><p className="text-sm text-cocoa-700">Ainda não há título para este pedido. Ele é gerado ao confirmar o pedido, ou ao vincular um boleto já emitido na importação do PDF.</p></Card>;
+  }
+  const active = rows.filter((r) => r.status !== 'cancelado');
+  const paidAll = active.length > 0 && active.every((r) => r.status === 'pago');
+  const today = todaySP();
+  return (
+    <Card className="mb-4" title="Financeiro do pedido">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {paidAll ? <Badge tone="success">Pedido pago</Badge> : <Badge tone="info">Pagamento pendente</Badge>}
+        <span className="text-xs text-cocoa-700">Situação do recebível e do boleto vinculados a este pedido.</span>
+      </div>
+      <div className="space-y-2">
+        {rows.map((r) => {
+          const bs = (boletos.data?.rows ?? []).filter((b) => String(b.receivable_id) === String(r.id));
+          const paid = r.status === 'pago';
+          return (
+            <div key={String(r.id)} className="rounded-xl border border-cocoa-200/60 p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-cocoa-900">Parcela {String(r.installment_no)}/{String(r.installment_count)} · vence {formatDateBR(String(r.due_date))}</span>
+                <Badge tone={paid ? 'success' : r.status === 'cancelado' ? 'neutral' : 'info'}>{paid ? 'Pago' : r.status === 'cancelado' ? 'Cancelado' : 'Em aberto'}</Badge>
+              </div>
+              <p className="mt-1 text-cocoa-700">Valor {formatReais(Number(r.amount))} · recebido {formatReais(Number(r.paid_amount))}</p>
+              {bs.map((b) => {
+                const bPaid = b.status === 'liquidado' || paid;
+                const bLabel = bPaid ? 'Pago' : b.status === 'cancelado' || b.status === 'baixado' ? 'Cancelado' : String(b.due_date) < today ? 'Vencido' : 'Em aberto';
+                const tone = bPaid ? 'success' : bLabel === 'Vencido' ? 'danger' : bLabel === 'Em aberto' ? 'info' : 'neutral';
+                return (
+                  <div key={String(b.id)} className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-cocoa-50/60 px-3 py-2">
+                    <span className="text-cocoa-900">Boleto nº {String(b.document_number ?? b.id).slice(0, 14)}</span>
+                    <Badge tone={tone}>{bLabel}</Badge>
+                    <Link className="ml-auto text-xs text-cocoa-700 underline" to="/financeiro/boletos">Ver boletos</Link>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
