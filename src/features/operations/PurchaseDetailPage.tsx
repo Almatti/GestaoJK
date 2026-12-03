@@ -56,11 +56,11 @@ export function PurchaseDetailPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card opaque className="lg:col-span-2" title={`Itens · total ${formatReais(total)}`}>
           {(items.data?.rows ?? []).length === 0 ? <EmptyState title="Sem itens" /> : (
-            <table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Item</th><th className="text-right">Qtd.</th><th className="text-right">Recebido</th><th className="text-right">Custo unit.</th><th className="text-right">Variação</th><th /></tr></thead>
+            <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Item</th><th className="text-right">Qtd.</th><th className="text-right">Recebido</th><th className="text-right">Custo unit.</th><th className="text-right">Variação</th><th /></tr></thead>
               <tbody>{items.data!.rows.map((i) => { const d = costDiff(i); return (
                 <tr key={String(i.id)} className="border-t border-tangerine-100"><td className="py-2">{String((i.stock_item as Row | null)?.name ?? '')}</td><td className="num text-right">{formatNumber(Number(i.quantity))}</td><td className="num text-right">{formatNumber(Number(i.received_quantity))}</td><td className="num text-right">{formatReais(i.unit_cost as number)}</td>
                   <td className="num text-right">{d === null ? '—' : <span className={d > 0 ? 'text-danger-700' : 'text-success-700'}>{d > 0 ? '+' : ''}{d.toFixed(1)}%</span>}</td>
-                  <td>{draft && <Button size="icon" variant="ghost" aria-label="Remover" icon={<Trash2 className="size-4" />} onClick={() => act(() => db().remove('purchase_items', String(i.id)), 'Item removido.')} />}</td></tr>); })}</tbody></table>
+                  <td>{draft && <Button size="icon" variant="ghost" aria-label="Remover" icon={<Trash2 className="size-4" />} onClick={() => act(() => db().remove('purchase_items', String(i.id)), 'Item removido.')} />}</td></tr>); })}</tbody></table></div>
           )}
           {(items.data?.rows ?? []).some((i) => (costDiff(i) ?? 0) > 0) && <div className="mt-3"><Alert tone="warning">Há aumento de custo em relação ao custo atual. Revise preços e margens dos produtos afetados.</Alert></div>}
           {draft && can('estoque', 'edit') && (

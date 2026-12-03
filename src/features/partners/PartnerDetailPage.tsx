@@ -86,14 +86,14 @@ export function PartnerDetailPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card opaque className="xl:col-span-2" title="Extrato">
           {(ledger.data?.rows ?? []).length === 0 ? <EmptyState title="Sem lançamentos" /> : (
-            <table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Data</th><th>Tipo</th><th>Descrição</th><th className="text-right">Valor</th><th className="text-right">Saldo</th><th /></tr></thead>
+            <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Data</th><th>Tipo</th><th>Descrição</th><th className="text-right">Valor</th><th className="text-right">Saldo</th><th /></tr></thead>
               <tbody>
                 <tr className="border-t border-tangerine-100"><td className="py-2">—</td><td>Saldo inicial</td><td /><td /><td className="num text-right">{formatReais(Number(pa.opening_debt))}</td><td /></tr>
                 {ledger.data!.rows.map((l) => { running += Number(l.amount); return (
                   <tr key={String(l.id)} className="border-t border-tangerine-100"><td className="py-2">{formatDateBR(l.occurred_on as string)}</td><td><Badge tone={Number(l.amount) < 0 ? 'success' : 'warning'}>{ENTRY[l.entry_type as keyof typeof ENTRY]}</Badge></td><td>{String(l.description ?? '')}</td>
                     <td className="num text-right">{formatReais(l.amount as number)}</td><td className="num text-right">{formatReais(running)}</td>
                     <td>{can('parceiros', 'approve') && l.entry_type !== 'estorno' && <Button size="icon" variant="ghost" aria-label="Estornar" title="Estornar" icon={<Undo2 className="size-4" />} onClick={() => reverse(l)} />}</td></tr>); })}
-              </tbody></table>
+              </tbody></table></div>
           )}
         </Card>
         <div className="space-y-4">

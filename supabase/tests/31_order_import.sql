@@ -70,3 +70,15 @@ create temp table imp3 as select import_order_pdf(jsonb_build_object(
 select t_assert((select (r->>'boleto_linked')::boolean from imp3), 'pedido de 300 com boleto de 302,99 (taxa 2,99) é aceito');
 select t_expect_error($$select import_order_pdf(jsonb_build_object('customer_id', (select cust from ctx), 'external_ref', 'PED-TESTE-0008', 'boleto_id', (select (r->>'boleto_id')::uuid from bol4), 'items', jsonb_build_array(jsonb_build_object('product_id', (select product from ctx), 'quantity', 1, 'unit_price', 300))))$$, 'boleto sem a taxa é recusado quando há taxa configurada');
 update settings set value = '0'::jsonb where key = 'boletos.fee_amount';
+
+-- 7) boleto já pago pode ser vinculado ao pedido (histórico), sem conferir valor
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+create temp table bol5 as select create_boleto((select cust from ctx), null,
+  '{"document_number":"95","issue_date":"2099-11-28","due_date":"2099-12-05","original_amount":"100"}'::jsonb, 'Boleto 95 (pago)') r;
+select register_receipt((select (r->>'receivable_id')::uuid from bol5), 100, 'pix', date '2099-12-01', null, null, true, null, 'bol95-pay', 0, 0);
+create temp table imp4 as select import_order_pdf(jsonb_build_object(
+  'customer_id', (select cust from ctx), 'external_ref', 'PED-TESTE-0009', 'payment_method', 'boleto',
+  'boleto_id', (select (r->>'boleto_id')::uuid from bol5),
+  'items', jsonb_build_array(jsonb_build_object('product_id', (select product from ctx), 'quantity', 1, 'unit_price', 300)))) r;
+select t_assert((select (r->>'boleto_linked')::boolean from imp4), 'boleto pago pode ser vinculado ao pedido');
+select t_expect_error($$select import_order_pdf(jsonb_build_object('customer_id', (select cust2 from ctx), 'external_ref', 'PED-TESTE-0010', 'boleto_id', (select (r->>'boleto_id')::uuid from bol5), 'items', jsonb_build_array(jsonb_build_object('product_id', (select product from ctx), 'quantity', 1, 'unit_price', 300))))$$, 'boleto pago de outro cliente continua recusado');

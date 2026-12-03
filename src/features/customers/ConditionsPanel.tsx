@@ -96,7 +96,7 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
       <Card opaque title="Preços personalizados" action={can('clientes', 'create') && <Button size="sm" variant="soft" icon={<Plus className="size-4" />} onClick={() => setForm('price')}>Novo preço</Button>}>
         <p className="mb-3 text-xs text-cocoa-700">Hierarquia aplicada nos pedidos: 1) preço do cliente para o tamanho de barril · 2) preço do cliente por litro · 3) tabela comercial · 4) preço padrão do produto.</p>
         {(prices.data?.rows ?? []).length === 0 ? <EmptyState title="Sem preços personalizados" /> : (
-          <table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Produto</th><th>Tipo</th><th className="text-right">Preço</th><th>Vigência</th><th /></tr></thead>
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Produto</th><th>Tipo</th><th className="text-right">Preço</th><th>Vigência</th><th /></tr></thead>
             <tbody>{prices.data!.rows.map((p) => (
               <tr key={String(p.id)} className="border-t border-tangerine-100">
                 <td className="py-2">{String((p.product as Row | null)?.name ?? '')}</td>
@@ -104,7 +104,7 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
                 <td className="num text-right">{p.keg_size_id ? formatReais(p.unit_price as number) : `${formatReais(p.price_per_liter as number)}/L`}</td>
                 <td className="text-xs">{isCurrent(p) ? <Badge tone="success">Vigente</Badge> : `${formatDateBR(p.valid_from as string)}–${formatDateBR(p.valid_to as string)}`}</td>
                 <td>{isCurrent(p) && can('clientes', 'edit') && <button className="text-xs font-semibold text-tangerine-900 underline" onClick={() => endValidity('customer_product_prices', p)}>Encerrar</button>}</td>
-              </tr>))}</tbody></table>
+              </tr>))}</tbody></table></div>
         )}
       </Card>
       <ResourceForm def={conditionDef(customerId)} row={null} open={form === 'cond'} onClose={() => setForm(null)} />

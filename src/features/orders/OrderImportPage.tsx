@@ -20,6 +20,16 @@ import { formatDateBR } from '@/domain/dates';
 interface ItemForm { product_id: string; keg_size_id: string; quantity: string; unit_price: string; liters: string; label: string; composition: string }
 
 const digitsOnly = (v: string) => v.replace(/\D/g, '');
+
+/** Situação do boleto para exibir na escolha (em aberto, pago, cancelado, baixado). */
+function boletoStateLabel(b: Row): string {
+  const r = b.receivable as Row | null | undefined;
+  if (b.status === 'cancelado') return 'cancelado';
+  if (b.status === 'baixado') return 'baixado';
+  if (b.status === 'liquidado' || r?.status === 'pago') return 'pago';
+  if (b.status === 'registrado' && ['em_aberto', 'parcialmente_pago'].includes(String(r?.status))) return 'em aberto';
+  return String(b.status ?? '');
+}
 const paymentKey = (text: string) =>
   /boleto/i.test(text) ? 'boleto' : /pix/i.test(text) ? 'pix' : /dinheiro/i.test(text) ? 'dinheiro' : /cart/i.test(text) ? 'cartao' : text.trim().toLowerCase();
 
@@ -45,7 +55,7 @@ export function OrderImportPage() {
   const kegs = useList<Row>('keg_sizes', { select: 'id,liters,label', filters: [{ column: 'active', op: 'eq', value: true }], order: [{ column: 'liters' }], range: [0, 99] });
   const openBoletos = useList<Row>('boletos', {
     select: 'id,document_number,original_amount,status,receivable_id,receivable:receivables(customer_id,order_id,status,paid_amount,amount,due_date)',
-    filters: [{ column: 'status', op: 'eq', value: 'registrado' }], range: [0, 999]
+    range: [0, 999]
   });
   const feeQ = useList<Row>('settings', { select: 'key,value', filters: [{ column: 'key', op: 'eq', value: 'boletos.fee_amount' }] });
   const boletoFee = Number(String(feeQ.data?.rows?.[0]?.value ?? 0)) || 0;
@@ -115,9 +125,10 @@ export function OrderImportPage() {
   // Boletos em aberto do cliente escolhido (sem pedido ligado); o nº do boleto do PDF é sugerido
   const customerBoletos = useMemo(() => {
     const cid = client.mode === 'existente' ? client.id : '';
+    // Todos os boletos do cliente que ainda não têm pedido (em aberto, pagos, cancelados ou baixados).
     return (openBoletos.data?.rows ?? []).filter((b) => {
       const r = b.receivable as Row | null | undefined;
-      return !!r && !!cid && String(r.customer_id) === cid && !r.order_id && ['em_aberto', 'parcialmente_pago'].includes(String(r.status)) && Number(r.paid_amount ?? 0) === 0;
+      return !!r && !!cid && String(r.customer_id) === cid && !r.order_id;
     });
   }, [openBoletos.data, client]);
   useEffect(() => {
@@ -131,7 +142,8 @@ export function OrderImportPage() {
   const clientReady = client.mode === 'existente' ? !!client.id : client.name.trim().length > 1 && doc.length === 14;
   const selectedBoleto = customerBoletos.find((b) => String(b.id) === boletoId);
   const expectedBoleto = total + boletoFee;
-  const boletoMismatch = selectedBoleto ? Math.abs(Number(selectedBoleto.original_amount ?? 0) - expectedBoleto) > 0.01 : false;
+  const selectedOpen = !!selectedBoleto && String(selectedBoleto.status) === 'registrado';
+  const boletoMismatch = selectedOpen ? Math.abs(Number(selectedBoleto!.original_amount ?? 0) - expectedBoleto) > 0.01 : false;
   const canSave = can('pedidos', 'create') && !!parsed?.orderNumber && itemsReady && clientReady && !boletoMismatch && !saving && !reading;
 
   const save = async () => {
@@ -263,12 +275,13 @@ export function OrderImportPage() {
         <aside className="space-y-4 xl:sticky xl:top-4 xl:self-start">
           <Card title="Boleto já gerado">
             {client.mode !== 'existente' ? <p className="text-sm text-cocoa-700">Para vincular um boleto, o cliente precisa estar cadastrado.</p>
-              : customerBoletos.length === 0 ? <p className="text-sm text-cocoa-700">Nenhum boleto em aberto e sem pedido para este cliente. O pedido segue sem boleto.</p>
+              : customerBoletos.length === 0 ? <p className="text-sm text-cocoa-700">Este cliente não tem boleto sem pedido. O pedido segue sem boleto.</p>
               : <div className="space-y-3">
                 <SelectInput label="Boleto deste cliente" value={boletoId} placeholder="Sem boleto (não vincular)" onChange={(e) => setBoletoId(e.target.value)}
-                  options={customerBoletos.map((b) => ({ value: String(b.id), label: `Nº ${String(b.document_number ?? '—')} · ${formatReais(Number(b.original_amount))}` }))} />
+                  options={customerBoletos.map((b) => ({ value: String(b.id), label: `Nº ${String(b.document_number ?? '—')} · ${formatReais(Number(b.original_amount))} · ${boletoStateLabel(b)}` }))} />
                 {selectedBoleto && boletoMismatch && <Alert tone="danger">O boleto ({formatReais(Number(selectedBoleto.original_amount))}) não confere com o pedido + taxa: esperado {formatReais(expectedBoleto)}.</Alert>}
-                {selectedBoleto && !boletoMismatch && <Alert tone="success">O boleto vira o título deste pedido ({formatReais(total)} + taxa {formatReais(boletoFee)} = {formatReais(expectedBoleto)}). Não será gerada outra cobrança.</Alert>}
+                {selectedBoleto && !selectedOpen && <Alert tone="info">Boleto {boletoStateLabel(selectedBoleto).toLowerCase()}: será vinculado ao pedido apenas como registro. Nenhuma cobrança nova será gerada.</Alert>}
+                {selectedBoleto && selectedOpen && !boletoMismatch && <Alert tone="success">O boleto vira o título deste pedido ({formatReais(total)} + taxa {formatReais(boletoFee)} = {formatReais(expectedBoleto)}). Não será gerada outra cobrança.</Alert>}
               </div>}
             {parsed.boletoCode && <p className="mt-3 text-xs text-cocoa-700">O PDF indica o boleto nº {parsed.boletoCode}.</p>}
           </Card>

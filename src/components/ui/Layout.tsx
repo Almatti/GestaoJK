@@ -27,7 +27,7 @@ export function PageHeader({ title, subtitle, actions, breadcrumbs }: { title: s
 
 export function Card({ children, className, opaque, title, action, as: As = 'section' }: { children: ReactNode; className?: string; opaque?: boolean; title?: ReactNode; action?: ReactNode; as?: 'section' | 'div' | 'article' }) {
   return (
-    <As className={clsx(opaque ? 'surface rounded-[var(--radius-card)] p-5' : 'card', className)}>
+    <As className={clsx(opaque ? 'surface rounded-[var(--radius-card)] p-5' : 'card', 'min-w-0', className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {typeof title === 'string' ? <h2 className="text-base font-bold">{title}</h2> : title}
@@ -49,7 +49,7 @@ export function Stat({ label, value, hint, tone, icon, to, help }: { label: stri
         </p>
         {icon && <span className="grid size-9 place-items-center rounded-xl bg-tangerine-100 text-tangerine-900">{icon}</span>}
       </div>
-      <p className="num mt-1 font-display text-2xl font-extrabold text-cocoa-900">{value}</p>
+      <p className="num mt-1 min-w-0 break-words font-display text-2xl font-extrabold text-cocoa-900">{value}</p>
       {hint && <p className={clsx('mt-1 text-xs', tone === 'up' ? 'text-success-700' : tone === 'down' ? 'text-danger-700' : 'text-cocoa-700')}>{hint}</p>}
     </>
   );

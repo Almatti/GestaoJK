@@ -57,13 +57,13 @@ export function ReconciliationPage() {
       </Card>
       {!account ? <Card><EmptyState title="Selecione uma conta" /></Card> : ofx ? (
         <Card opaque title="Sugestões de conciliação">
-          <table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Extrato</th><th className="text-right">Valor</th><th>Lançamento interno</th><th /></tr></thead>
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Extrato</th><th className="text-right">Valor</th><th>Lançamento interno</th><th /></tr></thead>
             <tbody>{matches.map(({ ofx: o, match }) => (
               <tr key={o.fitId + o.date} className="border-t border-tangerine-100">
                 <td className="py-2">{formatDateBR(o.date)} · {o.memo}</td><td className="num text-right">{formatReais(o.amount)}</td>
                 <td>{match ? <span>{formatDateBR(match.occurred_on)} · {String(match.row.description ?? '')}</span> : <Badge tone="warning">Sem correspondência</Badge>}</td>
                 <td>{match && can('financeiro', 'edit') && <Button size="sm" variant="soft" icon={<Check className="size-4" />} onClick={() => reconcile(match.row, o.fitId)}>Conciliar</Button>}</td>
-              </tr>))}</tbody></table>
+              </tr>))}</tbody></table></div>
           <div className="mt-3"><Alert tone="info">Itens sem correspondência devem ser lançados manualmente (receita, despesa ou ajuste) antes de conciliar.</Alert></div>
         </Card>
       ) : (

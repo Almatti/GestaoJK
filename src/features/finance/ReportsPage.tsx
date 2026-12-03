@@ -65,9 +65,9 @@ export function ReportsPage() {
         <Card opaque className="xl:col-span-2" title="DRE gerencial (competência)" action={d && <Button size="sm" variant="ghost" icon={<Printer className="size-4" />} onClick={() => exportPdf(`DRE gerencial ${formatDateBR(period.start)}–${formatDateBR(period.end)}`, DRE_LINES.map(([k, l]) => ({ linha: l, valor: d[k] })), [{ key: 'linha', label: 'Linha' }, { key: 'valor', label: 'Valor', format: 'money' }])}>PDF</Button>}>
           {dre.isLoading ? <LoadingBlock /> : d ? (
             <>
-              <table className="w-full text-sm"><tbody>{DRE_LINES.map(([k, l, strong]) => (
+              <div className="overflow-x-auto"><table className="w-full text-sm"><tbody>{DRE_LINES.map(([k, l, strong]) => (
                 <tr key={k} className={`border-t border-tangerine-100 ${strong ? 'font-bold' : ''}`}><td className="py-2">{l}</td><td className="num text-right">{formatReais(Number(d[k] ?? 0))}</td>
-                  <td className="num w-16 text-right text-xs text-cocoa-700">{Number(d.receita_liquida) ? formatPercent((Number(d[k] ?? 0) / Number(d.receita_liquida)) * 100) : ''}</td></tr>))}</tbody></table>
+                  <td className="num w-16 text-right text-xs text-cocoa-700">{Number(d.receita_liquida) ? formatPercent((Number(d[k] ?? 0) / Number(d.receita_liquida)) * 100) : ''}</td></tr>))}</tbody></table></div>
               <div className="mt-3"><Alert tone="info">{String(d.aviso)} Para regime de caixa, use o Fluxo de caixa. Despesas classificadas por grupo DRE ({(cats.data?.rows ?? []).length} categorias).</Alert></div>
             </>
           ) : <Alert tone="warning">DRE indisponível para seu perfil.</Alert>}
