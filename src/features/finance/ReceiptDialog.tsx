@@ -42,10 +42,13 @@ export function ReceiptDialog({ receivable, open, onClose }: { receivable: Row |
     if (!(amount > 0)) return toast('Informe um valor válido.', 'warning');
     setBusy(true);
     try {
-      const chargesPaid = Math.min(amount, fine + interest);
+      // Valores em centavos exatos: evita diferença de arredondamento no saldo (título ficaria 'parcialmente pago').
+      const cents = (n: number) => Math.round(n * 100) / 100;
+      const chargesPaid = cents(Math.min(amount, fine + interest));
+      const fineSent = cents(Math.min(fine, chargesPaid));
       const r = await db().rpc<{ status: string }>('register_receipt', {
-        p_receivable: receivable.id, p_amount: amount, p_method: v.method, p_paid_at: v.paid_at, p_account: v.account || null, p_external_ref: v.ref || null,
-        p_verified: v.verified, p_notes: v.notes || null, p_idempotency_key: key, p_fine: Math.min(fine, chargesPaid), p_interest: Math.max(0, chargesPaid - Math.min(fine, chargesPaid))
+        p_receivable: receivable.id, p_amount: cents(amount), p_method: v.method, p_paid_at: v.paid_at, p_account: v.account || null, p_external_ref: v.ref || null,
+        p_verified: v.verified, p_notes: v.notes || null, p_idempotency_key: key, p_fine: fineSent, p_interest: cents(Math.max(0, chargesPaid - fineSent))
       });
       invalidate();
       toast(r?.status === 'pago' ? 'Título quitado. Lembretes financeiros interrompidos.' : 'Pagamento parcial registrado.');
