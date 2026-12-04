@@ -275,7 +275,6 @@ export const DEMO_RPC: Record<string, (args: Record<string, unknown>) => unknown
     const o = table('orders').find((x) => x.id === a.p_order) ?? fail('Pedido não encontrado');
     if (table('receivables').some((r) => r.order_id === o.id && n(r.paid_amount) > 0)) fail('Há pagamentos registrados; estorne-os antes de cancelar');
     table('stock_reservations').filter((r) => r.order_id === o.id && r.status === 'ativa').forEach((r) => (r.status = 'liberada'));
-    table('receivables').filter((r) => r.order_id === o.id && r.status === 'em_aberto').forEach((r) => (r.status = 'cancelado'));
     table('deliveries').filter((d) => d.order_id === o.id).forEach((d) => (d.status = 'cancelada'));
     for (const res of table('equipment_reservations').filter((x) => x.order_id === o.id && x.status === 'ativa')) {
       res.status = 'cancelada';

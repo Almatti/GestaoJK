@@ -355,7 +355,7 @@ function CancelDialog({ open, onClose, orderId }: { open: boolean; onClose: () =
   const navigate = useNavigate();
   return (
     <ConfirmDialog open={open} danger title="Cancelar pedido" confirmLabel="Cancelar pedido" onCancel={onClose}
-      message="Reservas de estoque e equipamentos serão liberadas e recebíveis em aberto serão cancelados. O histórico é preservado."
+      message="Reservas de estoque e equipamentos serão liberadas. Títulos e boletos não são alterados: a cobrança continua pelo boleto. Se precisar cancelar o boleto, faça no financeiro. O histórico é preservado."
       onConfirm={async () => {
         if (!reason.trim()) return toast('Informe o motivo.', 'warning');
         try {

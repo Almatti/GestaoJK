@@ -86,7 +86,7 @@ select t_expect_error($$select confirm_order(current_setting('test.order3')::uui
 select confirm_order(current_setting('test.order3')::uuid, '{}', 'Cliente estratégico — aprovado pela diretoria');
 select t_assert((select margin_justification is not null and margin_approved_by is not null from orders where id = current_setting('test.order3')::uuid), 'exceção de margem registrada com aprovador');
 select cancel_order(current_setting('test.order3')::uuid, 'Teste de cancelamento');
-select t_assert((select status = 'cancelado' from receivables where order_id = current_setting('test.order3')::uuid), 'cancelamento cancela recebível em aberto');
+select t_assert((select status = 'em_aberto' from receivables where order_id = current_setting('test.order3')::uuid), 'cancelamento do pedido não altera o recebível: cobrança segue o boleto');
 select t_assert((select reserved = 2 from stock_positions where name = 'Barril Pilsen 50 L'), 'cancelamento libera reserva');
 
 -- Cenário 2: boleto, lembrete, atraso, saldo atualizado, aviso de protesto
