@@ -53,3 +53,8 @@ update customer_size_group_prices set valid_to = valid_from where customer_id = 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 select t_assert((select source from resolve_price((select cust from ctx34), (select product from ctx34), (select k50 from ctx34), current_date + 1)) = 'cliente_litro', 'encerrado o grupo, volta ao preço por litro');
+
+-- 7) exclusão de preço cadastrado por engano (permitida a quem tem 'clientes/edit'; registrada na auditoria)
+delete from customer_size_group_prices where customer_id = (select cust from ctx34);
+delete from customer_product_prices where customer_id = (select cust from ctx34);
+select t_assert(not exists (select 1 from customer_size_group_prices where customer_id = (select cust from ctx34)) and not exists (select 1 from customer_product_prices where customer_id = (select cust from ctx34)), 'preços personalizados do cliente podem ser excluídos');

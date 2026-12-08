@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ResourceForm } from '@/features/resource/ResourceForm';
 import { SizeGroupPriceForm } from './SizeGroupPriceForm';
+import { ConfirmDialog } from '@/components/ui/Overlay';
 import type { ResourceDef } from '@/features/resource/types';
 import { formatDateBR, todaySP, addDays } from '@/domain/dates';
 import { formatReais, formatNumber } from '@/domain/money';
@@ -57,6 +58,7 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
   const toast = useToast();
   const invalidate = useInvalidateAll();
   const [form, setForm] = useState<'cond' | 'price' | 'group' | null>(null);
+  const [toDelete, setToDelete] = useState<{ table: string; row: Row; label: string } | null>(null);
   const conds = useList<Row>('commercial_conditions', { filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
   const prices = useList<Row>('customer_product_prices', { select: '*,product:products(name),keg_size:keg_sizes(label)', filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
   const groups = useList<Row>('customer_size_group_prices', { select: '*,product:products(name)', filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
@@ -71,6 +73,20 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
       await db().update(table, String(r.id), { valid_to: addDays(today, -1) < String(r.valid_from) ? r.valid_from : addDays(today, -1) });
       invalidate();
       toast('Vigência encerrada. Pedidos anteriores mantêm os valores originais.');
+    } catch (e) {
+      toast(friendlyError(e), 'danger');
+    }
+  };
+
+  // Exclusão de preço cadastrado por engano. Pedidos guardam snapshot do preço, então o histórico não muda.
+  const removePrice = async () => {
+    if (!toDelete) return;
+    const target = toDelete;
+    setToDelete(null);
+    try {
+      await db().remove(target.table, String(target.row.id));
+      invalidate();
+      toast('Preço excluído. Pedidos anteriores mantêm os valores originais.');
     } catch (e) {
       toast(friendlyError(e), 'danger');
     }
@@ -111,7 +127,7 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
                 <td>Grupo: {(g.keg_size_ids as string[]).map(kegLabel).filter(Boolean).join(', ')}</td>
                 <td className="num text-right">{formatReais(g.unit_price as number)}</td>
                 <td className="text-xs">{isCurrent(g) ? <Badge tone="success">Vigente</Badge> : `${formatDateBR(g.valid_from as string)}–${formatDateBR(g.valid_to as string)}`}</td>
-                <td>{isCurrent(g) && can('clientes', 'edit') && <button className="text-xs font-semibold text-tangerine-900 underline" onClick={() => endValidity('customer_size_group_prices', g)}>Encerrar</button>}</td>
+                <td className="space-x-3 whitespace-nowrap">{isCurrent(g) && can('clientes', 'edit') && <button className="text-xs font-semibold text-tangerine-900 underline" onClick={() => endValidity('customer_size_group_prices', g)}>Encerrar</button>}{can('clientes', 'edit') && <button className="text-xs font-semibold text-red-700 underline" onClick={() => setToDelete({ table: 'customer_size_group_prices', row: g, label: `o grupo de ${String((g.product as Row | null)?.name ?? '')}` })}>Excluir</button>}</td>
               </tr>))}
             {(prices.data?.rows ?? []).map((p) => (
               <tr key={String(p.id)} className="border-t border-tangerine-100">
@@ -119,13 +135,16 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
                 <td>{p.keg_size_id ? `Barril ${String((p.keg_size as Row | null)?.label ?? '')}` : 'Por litro'}</td>
                 <td className="num text-right">{p.keg_size_id ? formatReais(p.unit_price as number) : `${formatReais(p.price_per_liter as number)}/L`}</td>
                 <td className="text-xs">{isCurrent(p) ? <Badge tone="success">Vigente</Badge> : `${formatDateBR(p.valid_from as string)}–${formatDateBR(p.valid_to as string)}`}</td>
-                <td>{isCurrent(p) && can('clientes', 'edit') && <button className="text-xs font-semibold text-tangerine-900 underline" onClick={() => endValidity('customer_product_prices', p)}>Encerrar</button>}</td>
+                <td className="space-x-3 whitespace-nowrap">{isCurrent(p) && can('clientes', 'edit') && <button className="text-xs font-semibold text-tangerine-900 underline" onClick={() => endValidity('customer_product_prices', p)}>Encerrar</button>}{can('clientes', 'edit') && <button className="text-xs font-semibold text-red-700 underline" onClick={() => setToDelete({ table: 'customer_product_prices', row: p, label: `o preço de ${String((p.product as Row | null)?.name ?? '')}` })}>Excluir</button>}</td>
               </tr>))}</tbody></table></div>
         )}
       </Card>
       <ResourceForm def={conditionDef(customerId)} row={null} open={form === 'cond'} onClose={() => setForm(null)} />
       <ResourceForm def={priceDef(customerId)} row={null} open={form === 'price'} onClose={() => setForm(null)} />
       <SizeGroupPriceForm customerId={customerId} open={form === 'group'} onClose={() => setForm(null)} />
+      {toDelete && <ConfirmDialog open onCancel={() => setToDelete(null)} title="Excluir preço?" confirmLabel="Excluir" danger
+        message={`Excluir ${toDelete.label} deste cliente? A exclusão fica registrada na auditoria. Pedidos já lançados mantêm o preço original.`}
+        onConfirm={removePrice} />}
     </div>
   );
 }

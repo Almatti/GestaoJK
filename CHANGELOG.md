@@ -4,6 +4,8 @@ Formato baseado em Keep a Changelog; versões semânticas.
 
 ## [Não lançado]
 ### Adicionado
+- Botão "Excluir" nos preços personalizados do cliente (por tamanho, por litro e por grupo), com confirmação.
+  Pedidos guardam snapshot do preço, então o histórico não muda. A exclusão fica registrada na auditoria.
 - Preço do cliente para grupo de tamanhos: um único valor de barril para vários tamanhos (ex.: 30 L e 50 L).
   Tamanhos com preço próprio (ex.: 20, 15, 10 L) continuam com linha própria. Hierarquia do pedido:
   tamanho exato › grupo de tamanhos › preço por litro › tabela comercial › preço padrão.
