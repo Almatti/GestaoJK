@@ -8,6 +8,7 @@ import { Badge, EmptyState, friendlyError } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ResourceForm } from '@/features/resource/ResourceForm';
+import { SizeGroupPriceForm } from './SizeGroupPriceForm';
 import type { ResourceDef } from '@/features/resource/types';
 import { formatDateBR, todaySP, addDays } from '@/domain/dates';
 import { formatReais, formatNumber } from '@/domain/money';
@@ -55,9 +56,12 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
   const { can } = useAuth();
   const toast = useToast();
   const invalidate = useInvalidateAll();
-  const [form, setForm] = useState<'cond' | 'price' | null>(null);
+  const [form, setForm] = useState<'cond' | 'price' | 'group' | null>(null);
   const conds = useList<Row>('commercial_conditions', { filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
   const prices = useList<Row>('customer_product_prices', { select: '*,product:products(name),keg_size:keg_sizes(label)', filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
+  const groups = useList<Row>('customer_size_group_prices', { select: '*,product:products(name)', filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
+  const kegs = useList<Row>('keg_sizes', { select: 'id,label' });
+  const kegLabel = (id: unknown) => String((kegs.data?.rows ?? []).find((k) => k.id === id)?.label ?? '');
   const today = todaySP();
   const isCurrent = (r: Row) => String(r.valid_from) <= today && (!r.valid_to || String(r.valid_to) >= today);
 
@@ -93,11 +97,23 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
             </li>))}</ul>
         )}
       </Card>
-      <Card opaque title="Preços personalizados" action={can('clientes', 'create') && <Button size="sm" variant="soft" icon={<Plus className="size-4" />} onClick={() => setForm('price')}>Novo preço</Button>}>
-        <p className="mb-3 text-xs text-cocoa-700">Hierarquia aplicada nos pedidos: 1) preço do cliente para o tamanho de barril · 2) preço do cliente por litro · 3) tabela comercial · 4) preço padrão do produto.</p>
-        {(prices.data?.rows ?? []).length === 0 ? <EmptyState title="Sem preços personalizados" /> : (
+      <Card opaque title="Preços personalizados" action={can('clientes', 'create') && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button size="sm" variant="soft" icon={<Plus className="size-4" />} onClick={() => setForm('group')}>Grupo de tamanhos</Button>
+          <Button size="sm" variant="soft" icon={<Plus className="size-4" />} onClick={() => setForm('price')}>Novo preço</Button>
+        </div>)}>
+        <p className="mb-3 text-xs text-cocoa-700">Hierarquia aplicada nos pedidos: 1) preço do cliente para o tamanho de barril · 2) preço do cliente para grupo de tamanhos · 3) preço do cliente por litro · 4) tabela comercial · 5) preço padrão do produto.</p>
+        {(prices.data?.rows ?? []).length === 0 && (groups.data?.rows ?? []).length === 0 ? <EmptyState title="Sem preços personalizados" /> : (
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs uppercase text-cocoa-700"><tr><th className="py-2">Produto</th><th>Tipo</th><th className="text-right">Preço</th><th>Vigência</th><th /></tr></thead>
-            <tbody>{prices.data!.rows.map((p) => (
+            <tbody>{(groups.data?.rows ?? []).map((g) => (
+              <tr key={`g-${String(g.id)}`} className="border-t border-tangerine-100">
+                <td className="py-2">{String((g.product as Row | null)?.name ?? '')}</td>
+                <td>Grupo: {(g.keg_size_ids as string[]).map(kegLabel).filter(Boolean).join(', ')}</td>
+                <td className="num text-right">{formatReais(g.unit_price as number)}</td>
+                <td className="text-xs">{isCurrent(g) ? <Badge tone="success">Vigente</Badge> : `${formatDateBR(g.valid_from as string)}–${formatDateBR(g.valid_to as string)}`}</td>
+                <td>{isCurrent(g) && can('clientes', 'edit') && <button className="text-xs font-semibold text-tangerine-900 underline" onClick={() => endValidity('customer_size_group_prices', g)}>Encerrar</button>}</td>
+              </tr>))}
+            {(prices.data?.rows ?? []).map((p) => (
               <tr key={String(p.id)} className="border-t border-tangerine-100">
                 <td className="py-2">{String((p.product as Row | null)?.name ?? '')}</td>
                 <td>{p.keg_size_id ? `Barril ${String((p.keg_size as Row | null)?.label ?? '')}` : 'Por litro'}</td>
@@ -109,6 +125,7 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
       </Card>
       <ResourceForm def={conditionDef(customerId)} row={null} open={form === 'cond'} onClose={() => setForm(null)} />
       <ResourceForm def={priceDef(customerId)} row={null} open={form === 'price'} onClose={() => setForm(null)} />
+      <SizeGroupPriceForm customerId={customerId} open={form === 'group'} onClose={() => setForm(null)} />
     </div>
   );
 }

@@ -119,17 +119,19 @@ export function checkMargin(result: PricingResult, minimumPercent: number, indic
 export interface PriceSources {
   /** 1. Preço específico do cliente para o produto + tamanho do barril (preço do barril inteiro). */
   customerVariantPriceCents?: number | null;
-  /** 2. Preço específico por litro do cliente. */
+  /** 2. Preço do cliente para um grupo de tamanhos (ex.: 30 e 50 L com o mesmo valor de barril). */
+  customerGroupPriceCents?: number | null;
+  /** 3. Preço específico por litro do cliente. */
   customerPerLiterCents?: number | null;
-  /** 3. Tabela comercial padrão aplicável (por litro), ex.: tabela de eventos/pontos fixos. */
+  /** 4. Tabela comercial padrão aplicável (por litro), ex.: tabela de eventos/pontos fixos. */
   tablePerLiterCents?: number | null;
-  /** 4. Preço padrão do produto por litro. */
+  /** 5. Preço padrão do produto por litro. */
   productPerLiterCents: number;
   /** Preço padrão do tamanho de barril (preço do barril inteiro), se existir. */
   variantPriceCents?: number | null;
 }
 
-export type PriceSource = 'cliente_barril' | 'cliente_litro' | 'tabela' | 'produto_barril' | 'produto_litro';
+export type PriceSource = 'cliente_barril' | 'cliente_grupo' | 'cliente_litro' | 'tabela' | 'produto_barril' | 'produto_litro';
 
 export interface ResolvedPrice {
   source: PriceSource;
@@ -140,6 +142,7 @@ export interface ResolvedPrice {
 
 export const PRICE_SOURCE_LABEL: Record<PriceSource, string> = {
   cliente_barril: 'Preço do cliente para este barril',
+  cliente_grupo: 'Preço do cliente para grupo de tamanhos',
   cliente_litro: 'Preço do cliente por litro',
   tabela: 'Tabela comercial',
   produto_barril: 'Preço padrão do barril',
@@ -159,6 +162,7 @@ export function resolvePrice(sources: PriceSources, litersPerUnit: number): Reso
     pricePerLiterCents: perLiter
   });
   if (sources.customerVariantPriceCents != null) return fromUnit(sources.customerVariantPriceCents, 'cliente_barril');
+  if (sources.customerGroupPriceCents != null) return fromUnit(sources.customerGroupPriceCents, 'cliente_grupo');
   if (sources.customerPerLiterCents != null) return fromLiter(sources.customerPerLiterCents, 'cliente_litro');
   if (sources.tablePerLiterCents != null) return fromLiter(sources.tablePerLiterCents, 'tabela');
   if (sources.variantPriceCents != null) return fromUnit(sources.variantPriceCents, 'produto_barril');

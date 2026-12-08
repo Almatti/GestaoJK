@@ -2,6 +2,13 @@
 
 Formato baseado em Keep a Changelog; versões semânticas.
 
+## [Não lançado]
+### Adicionado
+- Preço do cliente para grupo de tamanhos: um único valor de barril para vários tamanhos (ex.: 30 L e 50 L).
+  Tamanhos com preço próprio (ex.: 20, 15, 10 L) continuam com linha própria. Hierarquia do pedido:
+  tamanho exato › grupo de tamanhos › preço por litro › tabela comercial › preço padrão.
+  Migration `20261208000200_customer_size_group_prices`, testes `34_size_group_prices.sql` e `pricing.test.ts`.
+
 ## [0.4.3] — 01/12/2026
 ### Adicionado
 - Declaração de anuência em PDF no formato do modelo 30091 (mesmo texto, layout e posições). Só mudam os dados

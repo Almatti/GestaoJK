@@ -49,6 +49,9 @@ function resolvePrice(customer: string, product: string, keg: string | null) {
   const cp = table('customer_product_prices').filter((p) => p.customer_id === customer && p.product_id === product && eff(p));
   const byKeg = cp.find((p) => keg && p.keg_size_id === keg && p.unit_price != null);
   if (byKeg) return { source: 'cliente_barril', unit_price: n(byKeg.unit_price), price_per_liter: n(byKeg.unit_price) / liters, liters };
+  const group = table('customer_size_group_prices').filter((g) => g.customer_id === customer && g.product_id === product && eff(g));
+  const byGroup = group.find((g) => keg && Array.isArray(g.keg_size_ids) && (g.keg_size_ids as string[]).includes(keg));
+  if (byGroup) return { source: 'cliente_grupo', unit_price: n(byGroup.unit_price), price_per_liter: n(byGroup.unit_price) / liters, liters };
   const perL = cp.find((p) => !p.keg_size_id && p.price_per_liter != null);
   if (perL) return { source: 'cliente_litro', unit_price: Math.round(n(perL.price_per_liter) * liters * 100) / 100, price_per_liter: n(perL.price_per_liter), liters };
   const variant = table('product_variants').find((v) => v.product_id === product && v.keg_size_id === keg && v.price != null);

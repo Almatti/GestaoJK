@@ -36,6 +36,13 @@ describe('precificação', () => {
     expect(resolvePrice({ ...base, variantPriceCents: 70000 }, 50).source).toBe('produto_barril');
     expect(resolvePrice(base, 20).unitPriceCents).toBe(30000);
   });
+  it('grupo de tamanhos do cliente vale entre o tamanho exato e o preço por litro', () => {
+    const base = { productPerLiterCents: 1500 };
+    const group = { customerGroupPriceCents: 30000, customerPerLiterCents: 1000, tablePerLiterCents: 1200 };
+    expect(resolvePrice({ ...base, ...group, customerVariantPriceCents: 25000 }, 50).source).toBe('cliente_barril');
+    expect(resolvePrice({ ...base, ...group }, 50)).toEqual({ source: 'cliente_grupo', unitPriceCents: 30000, pricePerLiterCents: 600 });
+    expect(resolvePrice({ ...base, customerPerLiterCents: 1000 }, 50).source).toBe('cliente_litro');
+  });
   it('seleciona condição vigente pela data', () => {
     const items = [
       { id: 'a', valid_from: '2026-01-01', valid_to: '2026-06-30' },
