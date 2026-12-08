@@ -15,7 +15,7 @@ import { ProtestDialog } from './ProtestsPage';
 import { useProtestMap } from './ReceivableStatusBadge';
 import { PROTEST_STATUS, type ProtestStatus } from '@/domain/collections';
 import { BOLETO_STATUS, boletoStatus, notaryReleasePath, type BoletoStatusKey } from '@/domain/boletoStatus';
-import { Modal } from '@/components/ui/Overlay';
+import { ConfirmDialog, Modal } from '@/components/ui/Overlay';
 import { SelectInput, TextInput } from '@/components/ui/Form';
 import { useToast } from '@/components/ui/Toast';
 import { formatReais } from '@/domain/money';
@@ -24,7 +24,8 @@ import { BANKS, BoletoError, extractBoletoHints, findBoletoInText, parseBoleto, 
 import { formatDocument } from '@/domain/documents';
 import { calculateCharges, chargeRulesFromRow, plannedProtestDate } from '@/domain/collections';
 import { toCents } from '@/domain/money';
-import { extractPdf } from '@/lib/pdfText';
+import { extractPdf, extractPdfText } from '@/lib/pdfText';
+import { parseBoletoInstructions, type BoletoInstructionRule } from '@/domain/boletoInstructions';
 
 type BoletoFilter = 'todos' | BoletoStatusKey;
 const FILTERS: [BoletoFilter, string][] = [['todos', 'Todos'], ['em_aberto', 'Em aberto'], ['vencido', 'Vencido'], ['protesto', 'Protesto'], ['pago_em_protesto', 'Pago/ainda em protesto'], ['pago', 'Pago'], ['cancelado', 'Cancelado']];
@@ -198,6 +199,23 @@ function BoletoDetail({ b, r, situation, onClose }: { b: Row; r?: Row; situation
   const [statusAction, setStatusAction] = useState<'cancelado' | 'baixado' | 'registrado' | null>(null);
   const [reason, setReason] = useState('');
   const [cancelTitle, setCancelTitle] = useState(false);
+  const [instr, setInstr] = useState<{ rule: BoletoInstructionRule; found: string[]; text: string } | null>(null);
+
+  /** Lê as instruções impressas no PDF do boleto (juros, multa, protesto) e mostra o que será aplicado. */
+  const readInstructions = async () => {
+    try {
+      const { rows } = await db().list<Row>('attachments', { filters: [{ column: 'entity_type', op: 'eq', value: 'boleto' }, { column: 'entity_id', op: 'eq', value: String(b.id) }, { column: 'archived_at', op: 'is', value: null }], order: [{ column: 'created_at', ascending: false }], range: [0, 0] });
+      if (!rows[0]) return toast('Nenhum PDF anexado a este boleto.', 'warning');
+      const url = await db().storage.signedUrl(String(rows[0].storage_path), 300);
+      const blob = await (await fetch(url)).blob();
+      const text = await extractPdfText(new File([blob], String(rows[0].file_name ?? 'boleto.pdf'), { type: 'application/pdf' }));
+      const { rule, found } = parseBoletoInstructions(text);
+      if (!found.length) return toast('Não encontrei instruções de juros, multa ou protesto neste PDF.', 'warning');
+      setInstr({ rule, found, text: found.join(' ') });
+    } catch (e) {
+      toast(friendlyError(e), 'danger');
+    }
+  };
   const active = b.status === 'registrado';
   const holidaysQ = useList<Row>('holidays', { select: 'day', range: [0, 1999] });
   const holidayDays = new Set((holidaysQ.data?.rows ?? []).map((h) => String(h.day)));
@@ -310,6 +328,7 @@ function BoletoDetail({ b, r, situation, onClose }: { b: Row; r?: Row; situation
 
         <div className="flex flex-wrap gap-2">
           {open && (can('financeiro', 'create') || can('cobranca', 'edit')) && <Button icon={<CheckCircle2 className="size-4" />} onClick={() => setReceipt(true)}>Registrar pagamento</Button>}
+          {b.status === 'registrado' && can('cobranca', 'edit') && <Button variant="secondary" icon={<FileText className="size-4" />} onClick={readInstructions}>Ler instruções do boleto</Button>}
           {(r?.status === 'pago' || b.status === 'liquidado' || !!p) && can('cobranca', 'view') && <Button variant="secondary" icon={<FileText className="size-4" />} onClick={async () => {
             try { await generateAnuenciaForBoleto(b, p?.notary_office ? String(p.notary_office) : null); toast('Carta de anuência gerada.'); }
             catch (e) { toast(friendlyError(e), 'danger'); }
@@ -376,6 +395,9 @@ function BoletoDetail({ b, r, situation, onClose }: { b: Row; r?: Row; situation
 
         <Attachments entityType="boleto" entityId={String(b.id)} title="PDF do boleto e comprovantes" canRemove={can('cobranca', 'edit') || can('financeiro', 'edit')} />
       </div>
+      {instr && <ConfirmDialog open onCancel={() => setInstr(null)} title="Aplicar instruções do boleto?" confirmLabel="Aplicar"
+        message={`Encontrado no PDF: ${instr.found.join(' · ')}. Juros: ${instr.rule.interest_percent ?? '—'}% ${instr.rule.interest_period === 'diario' ? 'ao dia' : 'ao mês'}. Multa: ${instr.rule.fine_percent ?? '—'}%. Protesto: ${instr.rule.protest_after_days ?? '—'} dia(s) ${instr.rule.protest_day_count === 'uteis' ? 'úteis' : 'corridos'} após o vencimento. Aplicar a este boleto?`}
+        onConfirm={async () => { const cur = instr; setInstr(null); try { await db().rpc('apply_boleto_instructions', { p_boleto: String(b.id), p_rule: cur.rule, p_instructions: cur.text }); invalidate(); toast('Instruções aplicadas ao boleto.'); } catch (e) { toast(friendlyError(e), 'danger'); } }} />}
       {receipt && r && <ReceiptDialog receivable={r} open onClose={() => { setReceipt(false); invalidate(); }} />}
       {protestOpen && p && <ProtestDialog protest={p} receivable={r} onClose={() => setProtestOpen(false)} />}
     </Modal>
