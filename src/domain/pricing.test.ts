@@ -38,9 +38,10 @@ describe('precificação', () => {
   });
   it('grupo de tamanhos do cliente vale entre o tamanho exato e o preço por litro', () => {
     const base = { productPerLiterCents: 1500 };
-    const group = { customerGroupPriceCents: 30000, customerPerLiterCents: 1000, tablePerLiterCents: 1200 };
+    const group = { customerGroupPerLiterCents: 1000, customerPerLiterCents: 1200, tablePerLiterCents: 1200 };
     expect(resolvePrice({ ...base, ...group, customerVariantPriceCents: 25000 }, 50).source).toBe('cliente_barril');
-    expect(resolvePrice({ ...base, ...group }, 50)).toEqual({ source: 'cliente_grupo', unitPriceCents: 30000, pricePerLiterCents: 600 });
+    expect(resolvePrice({ ...base, ...group }, 30).unitPriceCents).toBe(30000);
+    expect(resolvePrice({ ...base, ...group }, 50)).toEqual({ source: 'cliente_grupo', unitPriceCents: 50000, pricePerLiterCents: 1000 });
     expect(resolvePrice({ ...base, customerPerLiterCents: 1000 }, 50).source).toBe('cliente_litro');
   });
   it('seleciona condição vigente pela data', () => {

@@ -119,8 +119,8 @@ export function checkMargin(result: PricingResult, minimumPercent: number, indic
 export interface PriceSources {
   /** 1. Preço específico do cliente para o produto + tamanho do barril (preço do barril inteiro). */
   customerVariantPriceCents?: number | null;
-  /** 2. Preço do cliente para um grupo de tamanhos (ex.: 30 e 50 L com o mesmo valor de barril). */
-  customerGroupPriceCents?: number | null;
+  /** 2. Preço do cliente por litro para um grupo de tamanhos (ex.: R$ 10,00/L em 30 e 50 L). */
+  customerGroupPerLiterCents?: number | null;
   /** 3. Preço específico por litro do cliente. */
   customerPerLiterCents?: number | null;
   /** 4. Tabela comercial padrão aplicável (por litro), ex.: tabela de eventos/pontos fixos. */
@@ -162,7 +162,7 @@ export function resolvePrice(sources: PriceSources, litersPerUnit: number): Reso
     pricePerLiterCents: perLiter
   });
   if (sources.customerVariantPriceCents != null) return fromUnit(sources.customerVariantPriceCents, 'cliente_barril');
-  if (sources.customerGroupPriceCents != null) return fromUnit(sources.customerGroupPriceCents, 'cliente_grupo');
+  if (sources.customerGroupPerLiterCents != null) return fromLiter(sources.customerGroupPerLiterCents, 'cliente_grupo');
   if (sources.customerPerLiterCents != null) return fromLiter(sources.customerPerLiterCents, 'cliente_litro');
   if (sources.tablePerLiterCents != null) return fromLiter(sources.tablePerLiterCents, 'tabela');
   if (sources.variantPriceCents != null) return fromUnit(sources.variantPriceCents, 'produto_barril');

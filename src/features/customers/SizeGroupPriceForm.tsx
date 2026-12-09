@@ -7,6 +7,9 @@ import { Checkbox, SelectInput, TextInput } from '@/components/ui/Form';
 import { Alert, friendlyError } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
 import { todaySP } from '@/domain/dates';
+import { formatReais } from '@/domain/money';
+
+const value = (text: string) => Number(text.replace(',', '.')) || 0;
 
 /** Preço do cliente com um valor de barril único para vários tamanhos (ex.: JK PILSEN 30 L e 50 L). */
 export function SizeGroupPriceForm({ customerId, open, onClose }: { customerId: string; open: boolean; onClose: () => void }) {
@@ -17,6 +20,7 @@ export function SizeGroupPriceForm({ customerId, open, onClose }: { customerId: 
   const [productId, setProductId] = useState('');
   const [kegIds, setKegIds] = useState<string[]>([]);
   const [price, setPrice] = useState('');
+  const selectedLiters = (kegs.data?.rows ?? []).filter((k) => kegIds.includes(String(k.id))).map((k) => Number(k.liters));
   const [validFrom, setValidFrom] = useState(todaySP());
   const [validTo, setValidTo] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -28,12 +32,12 @@ export function SizeGroupPriceForm({ customerId, open, onClose }: { customerId: 
     const value = Number(price.replace(',', '.'));
     if (!productId) return setError('Escolha o produto.');
     if (kegIds.length === 0) return setError('Marque ao menos um tamanho de barril.');
-    if (!(value > 0)) return setError('Informe o preço do barril.');
+    if (!(value > 0)) return setError('Informe o preço por litro.');
     if (validTo && validTo < validFrom) return setError('A vigência final não pode ser anterior à inicial.');
     setSaving(true);
     try {
       await db().insert('customer_size_group_prices', {
-        customer_id: customerId, product_id: productId, keg_size_ids: kegIds, unit_price: value, valid_from: validFrom, valid_to: validTo || null
+        customer_id: customerId, product_id: productId, keg_size_ids: kegIds, price_per_liter: value, valid_from: validFrom, valid_to: validTo || null
       });
       invalidate();
       toast('Preço por grupo de tamanhos salvo.');
@@ -48,7 +52,7 @@ export function SizeGroupPriceForm({ customerId, open, onClose }: { customerId: 
 
   return (
     <Modal open={open} onClose={onClose} title="Novo preço para grupo de tamanhos"
-      description="Use quando o cliente paga o mesmo valor de barril em mais de um tamanho. Tamanhos com preço próprio continuam tendo prioridade."
+      description="Use quando o cliente paga o mesmo valor por litro em mais de um tamanho. O barril sai do litro × tamanho. Tamanhos com preço próprio continuam tendo prioridade."
       footer={<><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button loading={saving} onClick={save}>Salvar</Button></>}>
       <div className="space-y-4">
         {error && <Alert tone="danger">{error}</Alert>}
@@ -61,9 +65,10 @@ export function SizeGroupPriceForm({ customerId, open, onClose }: { customerId: 
               <Checkbox key={String(k.id)} label={String(k.label)} checked={kegIds.includes(String(k.id))} onChange={() => toggle(String(k.id))} />
             ))}
           </div>
-          <p className="mt-2 text-xs text-cocoa-700">Todos os tamanhos marcados recebem o mesmo valor de barril.</p>
+          <p className="mt-2 text-xs text-cocoa-700">Todos os tamanhos marcados recebem o mesmo valor por litro.</p>
         </div>
-        <TextInput label="Preço do barril (R$)" required inputMode="decimal" className="num" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" />
+        <TextInput label="Preço por litro (R$)" required inputMode="decimal" className="num" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" hint={
+          value(price) > 0 && selectedLiters.length > 0 ? `Barris: ${selectedLiters.map((l) => `${l} L = ${formatReais(value(price) * l)}`).join(' · ')}` : undefined} />
         <div className="grid grid-cols-2 gap-3">
           <TextInput label="Vigente a partir de" required type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
           <TextInput label="Vigente até" type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)} />

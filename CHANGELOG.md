@@ -4,6 +4,8 @@ Formato baseado em Keep a Changelog; versões semânticas.
 
 ## [Não lançado]
 ### Adicionado
+- Grupo de tamanhos agora usa preço por litro: R$ 10,00/L em 30 L = R$ 300,00 e em 50 L = R$ 500,00.
+  Migration `20261208000500_size_group_price_per_liter` converte os grupos existentes (os valores já eram por litro).
 - Botão "Excluir" nos preços personalizados do cliente (por tamanho, por litro e por grupo), com confirmação.
   Pedidos guardam snapshot do preço, então o histórico não muda. A exclusão fica registrada na auditoria.
 - Preço do cliente para grupo de tamanhos: um único valor de barril para vários tamanhos (ex.: 30 L e 50 L).

@@ -62,8 +62,9 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
   const conds = useList<Row>('commercial_conditions', { filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
   const prices = useList<Row>('customer_product_prices', { select: '*,product:products(name),keg_size:keg_sizes(label)', filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
   const groups = useList<Row>('customer_size_group_prices', { select: '*,product:products(name)', filters: [{ column: 'customer_id', op: 'eq', value: customerId }], order: [{ column: 'valid_from', ascending: false }] });
-  const kegs = useList<Row>('keg_sizes', { select: 'id,label' });
+  const kegs = useList<Row>('keg_sizes', { select: 'id,label,liters' });
   const kegLabel = (id: unknown) => String((kegs.data?.rows ?? []).find((k) => k.id === id)?.label ?? '');
+  const kegLiters = (id: unknown) => Number((kegs.data?.rows ?? []).find((k) => k.id === id)?.liters ?? 0);
   const today = todaySP();
   const isCurrent = (r: Row) => String(r.valid_from) <= today && (!r.valid_to || String(r.valid_to) >= today);
 
@@ -125,7 +126,7 @@ export function ConditionsPanel({ customerId }: { customerId: string }) {
               <tr key={`g-${String(g.id)}`} className="border-t border-tangerine-100">
                 <td className="py-2">{String((g.product as Row | null)?.name ?? '')}</td>
                 <td>Grupo: {(g.keg_size_ids as string[]).map(kegLabel).filter(Boolean).join(', ')}</td>
-                <td className="num text-right">{formatReais(g.unit_price as number)}</td>
+                <td className="num text-right">{formatReais(g.price_per_liter as number)}/L<div className="text-xs text-cocoa-700">{(g.keg_size_ids as string[]).map((id) => `${kegLiters(id)} L = ${formatReais(Number(g.price_per_liter) * kegLiters(id))}`).join(' · ')}</div></td>
                 <td className="text-xs">{isCurrent(g) ? <Badge tone="success">Vigente</Badge> : `${formatDateBR(g.valid_from as string)}–${formatDateBR(g.valid_to as string)}`}</td>
                 <td className="space-x-3 whitespace-nowrap">{isCurrent(g) && can('clientes', 'edit') && <button className="text-xs font-semibold text-tangerine-900 underline" onClick={() => endValidity('customer_size_group_prices', g)}>Encerrar</button>}{can('clientes', 'edit') && <button className="text-xs font-semibold text-red-700 underline" onClick={() => setToDelete({ table: 'customer_size_group_prices', row: g, label: `o grupo de ${String((g.product as Row | null)?.name ?? '')}` })}>Excluir</button>}</td>
               </tr>))}
