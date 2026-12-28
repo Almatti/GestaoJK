@@ -8,6 +8,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { AuthProvider, useAuth } from '@/features/auth/AuthContext';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { LocalLoginPage } from '@/features/auth/LocalLoginPage';
+import { RedefinirSenhaPage } from '@/features/auth/RedefinirSenhaPage';
 import { getDataClient } from '@/data/client';
 import { SetupPage } from '@/features/auth/SetupPage';
 import { PendingPage } from '@/features/auth/PendingPage';
@@ -101,6 +102,7 @@ const g = (resource: Resource, el: ReactNode) => <Guard resource={resource}>{el}
 // Hash router quando hospedado como arquivo estático sem reescrita de rotas (ex.: link de uso imediato).
 const createRouter = import.meta.env.VITE_ROUTER === 'hash' ? createHashRouter : createBrowserRouter;
 const router = createRouter([
+  { path: '/redefinir-senha', element: <RedefinirSenhaPage /> },
   {
     element: <Protected />,
     errorElement: <ChunkErrorFallback />,

@@ -4,6 +4,7 @@ Formato baseado em Keep a Changelog; versões semânticas.
 
 ## [Não lançado]
 ### Corrigido
+- Recuperação de senha: o link do e-mail agora abre a página `/redefinir-senha`, onde a pessoa define a nova senha (antes a página não existia e o link caía na tela inicial).
 - Teste `41_ponte_cadastros_boletos.sql`: simula o `pg_net` com gravador de chamadas (antes lia uma tabela inexistente).
 
 ### Adicionado
