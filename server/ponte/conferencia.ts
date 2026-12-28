@@ -12,7 +12,7 @@ export type ResumoConferencia = { titulos: number; erro: string | null };
 export async function conferirPeer(
   db: SupabaseClient, sigla: SiglaPeer, url: string, segredo: string,
 ): Promise<ResumoConferencia> {
-  const { data: conexao } = await db.from('ponte_conexao').select('cursor_conferencia').eq('sigla', sigla).single();
+  const { data: conexao } = await db.from('jkponte_conexao').select('cursor_conferencia').eq('sigla', sigla).single();
   const desde = (conexao?.cursor_conferencia as string | null)
     ?? new Date(Date.now() - JANELA_PADRAO_DIAS * 86_400_000).toISOString();
   const inicio = new Date().toISOString();
@@ -47,9 +47,9 @@ export async function conferirPeer(
       total++;
       const ref = String(titulo.ref ?? '');
       if (ref.startsWith(`${SIGLA_LOCAL}:`)) {
-        await db.rpc('ponte_conferir_local', { p_origem: sigla, p_dados: titulo });
+        await db.rpc('jkponte_conferir_local', { p_origem: sigla, p_dados: titulo });
       } else {
-        await db.rpc('ponte_aplicar_evento', {
+        await db.rpc('jkponte_aplicar_evento', {
           p_origem: sigla,
           p_evento: {
             id: `conf:${sigla}:${ref}:${String(titulo.versao)}`,
@@ -65,7 +65,7 @@ export async function conferirPeer(
     if (!cursor) break;
   }
 
-  await db.from('ponte_conexao').update({ ultima_conferencia_em: new Date().toISOString(), cursor_conferencia: inicio })
+  await db.from('jkponte_conexao').update({ ultima_conferencia_em: new Date().toISOString(), cursor_conferencia: inicio })
     .eq('sigla', sigla);
   return { titulos: total, erro: null };
 }

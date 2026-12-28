@@ -27,12 +27,12 @@ export function PontePage() {
   const podeEditar = can('admin', 'edit');
   const modo = resolveDataMode();
 
-  const conexoes = useList<Row>('ponte_conexao', { order: [{ column: 'sigla' }] }, { enabled: modo === 'supabase' });
-  const fila = useList<Row>('ponte_saida', {
+  const conexoes = useList<Row>('jkponte_conexao', { order: [{ column: 'sigla' }] }, { enabled: modo === 'supabase' });
+  const fila = useList<Row>('jkponte_saida', {
     order: [{ column: 'criado_em', ascending: false }], range: [0, 99],
   }, { enabled: modo === 'supabase' });
-  const logs = useList<Row>('ponte_log', { order: [{ column: 'criado_em', ascending: false }], range: [0, 99] }, { enabled: modo === 'supabase' });
-  const vinculos = useList<Row>('ponte_vinculo', { order: [{ column: 'criado_em', ascending: false }], range: [0, 499] }, { enabled: modo === 'supabase' });
+  const logs = useList<Row>('jkponte_log', { order: [{ column: 'criado_em', ascending: false }], range: [0, 99] }, { enabled: modo === 'supabase' });
+  const vinculos = useList<Row>('jkponte_vinculo', { order: [{ column: 'criado_em', ascending: false }], range: [0, 499] }, { enabled: modo === 'supabase' });
   const clientes = useList<Row>('customers', { select: 'id,name,document', order: [{ column: 'name' }], range: [0, 999] }, { enabled: modo === 'supabase' });
 
   if (modo !== 'supabase') {
@@ -69,7 +69,7 @@ export function PontePage() {
         actions={
           <div className="flex flex-wrap gap-2">
             {podeEditar && (conexoes.data?.rows ?? []).some((c) => Boolean(c.ativo)) && (
-              <Button variant="secondary" onClick={() => acao('ponte_enviar_historico', {}, 'Histórico enfileirado. Ele é enviado nos próximos minutos.')}>
+              <Button variant="secondary" onClick={() => acao('jkponte_enviar_historico', {}, 'Histórico enfileirado. Ele é enviado nos próximos minutos.')}>
                 Enviar histórico completo
               </Button>
             )}
@@ -104,7 +104,7 @@ export function PontePage() {
                   <Button
                     variant={ativo ? 'ghost' : 'primary'}
                     disabled={!ativo && !c.configurado}
-                    onClick={() => acao('ponte_ativar', { p_sigla: sigla, p_ativo: !ativo }, ativo ? 'Ponte desativada para este sistema.' : 'Ponte ativada para este sistema.')}
+                    onClick={() => acao('jkponte_ativar', { p_sigla: sigla, p_ativo: !ativo }, ativo ? 'Ponte desativada para este sistema.' : 'Ponte ativada para este sistema.')}
                   >
                     {ativo ? 'Desativar' : 'Ativar'}
                   </Button>
@@ -139,7 +139,7 @@ export function PontePage() {
                     <td className="py-2 pr-3 max-w-xs truncate" title={String(r.resultado_mensagem ?? '')}>{String(r.resultado_mensagem ?? '')}</td>
                     <td className="py-2 text-right">
                       {podeEditar && (r.status === 'erro' || r.status === 'pendente') && (
-                        <Button variant="ghost" onClick={() => acao('ponte_reenviar', { p_saida: String(r.id) }, 'Evento marcado para reenvio.')}>Reenviar</Button>
+                        <Button variant="ghost" onClick={() => acao('jkponte_reenviar', { p_saida: String(r.id) }, 'Evento marcado para reenvio.')}>Reenviar</Button>
                       )}
                     </td>
                   </tr>
@@ -173,7 +173,7 @@ export function PontePage() {
                           <option key={String(c.id)} value={String(c.id)}>{String(c.name)}{c.document ? ` · ${String(c.document)}` : ''}</option>
                         ))}
                       </select>
-                      <Button disabled={!escolhido[id]} onClick={() => acao('ponte_vincular_cliente', { p_vinculo: id, p_customer: escolhido[id] }, 'Cliente vinculado. Peça o reenvio do título no outro sistema.')}>
+                      <Button disabled={!escolhido[id]} onClick={() => acao('jkponte_vincular_cliente', { p_vinculo: id, p_customer: escolhido[id] }, 'Cliente vinculado. Peça o reenvio do título no outro sistema.')}>
                         Vincular
                       </Button>
                     </div>

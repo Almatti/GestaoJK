@@ -10,7 +10,7 @@ export type ResumoEnvio = { enviados: number; falha: string | null };
 export async function enviarPendentes(
   db: SupabaseClient, sigla: SiglaPeer, url: string, segredo: string,
 ): Promise<ResumoEnvio> {
-  const { data: linhas, error } = await db.from('ponte_saida')
+  const { data: linhas, error } = await db.from('jkponte_saida')
     .select('id, corpo')
     .eq('destino', sigla).eq('status', 'pendente')
     .lte('proxima_tentativa', new Date().toISOString())
@@ -23,7 +23,7 @@ export async function enviarPendentes(
   const timestamp = String(agoraSegundos());
   const assinatura = assinar(segredo, timestamp, corpo);
 
-  const registrar = (resultados: unknown[], falha: string | null) => db.rpc('ponte_registrar_envio', {
+  const registrar = (resultados: unknown[], falha: string | null) => db.rpc('jkponte_registrar_envio', {
     p_destino: sigla, p_resultados: resultados, p_ids: ids, p_falha: falha,
   });
 

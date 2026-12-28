@@ -13,7 +13,7 @@ create unique index if not exists ux_receivable_ponte_parcela
   on public.receivables (ponte_titulo_ref, ponte_parcela) where ponte_titulo_ref is not null;
 
 -- Situação de cada sistema conectado (também guarda o cursor da conferência diária).
-create table if not exists public.ponte_conexao (
+create table if not exists public.jkponte_conexao (
   sigla text primary key check (sigla in ('diskchopp', 'multiempresas')),
   nome text not null,
   ativo boolean not null default false,                  -- só ativos recebem eventos enfileirados
@@ -25,26 +25,26 @@ create table if not exists public.ponte_conexao (
   cursor_conferencia timestamptz,
   atualizado_em timestamptz not null default now()
 );
-insert into public.ponte_conexao (sigla, nome) values
+insert into public.jkponte_conexao (sigla, nome) values
   ('diskchopp', 'DISK CHOPP'),
   ('multiempresas', 'Gestão Multi Empresas')
 on conflict (sigla) do nothing;
 
 -- Versão de cada título (local ou espelho de outro sistema). Garante que versão antiga não sobrescreve nova.
-create table if not exists public.ponte_titulo (
+create table if not exists public.jkponte_titulo (
   ref text primary key,
   origem text not null,                                  -- 'jkgestao' (dono local) ou sigla do dono externo
   versao int not null default 0,
   chave_local uuid,                                      -- pedido, OS ou título avulso local
   atualizado_em timestamptz not null default now()
 );
-create index if not exists ix_ponte_titulo_atualizado on public.ponte_titulo (atualizado_em, ref);
+create index if not exists ix_jkponte_titulo_atualizado on public.jkponte_titulo (atualizado_em, ref);
 
 -- Caixa de saída: o evento é gravado na mesma transação da mudança e enviado depois, com novas tentativas.
-create table if not exists public.ponte_saida (
+create table if not exists public.jkponte_saida (
   id uuid primary key default gen_random_uuid(),
   evento_id text not null,
-  destino text not null references public.ponte_conexao(sigla),
+  destino text not null references public.jkponte_conexao(sigla),
   tipo text not null,
   corpo jsonb not null,
   status text not null default 'pendente' check (status in ('pendente', 'enviado', 'erro', 'ignorado')),
@@ -55,10 +55,10 @@ create table if not exists public.ponte_saida (
   enviado_em timestamptz,
   unique (evento_id, destino)
 );
-create index if not exists ix_ponte_saida_fila on public.ponte_saida (status, proxima_tentativa);
+create index if not exists ix_jkponte_saida_fila on public.jkponte_saida (status, proxima_tentativa);
 
 -- Caixa de entrada: o id do evento é a chave; evento repetido não é processado de novo.
-create table if not exists public.ponte_entrada (
+create table if not exists public.jkponte_entrada (
   id text primary key,
   origem text not null,
   tipo text not null,
@@ -68,9 +68,9 @@ create table if not exists public.ponte_entrada (
 );
 
 -- Vínculo de clientes com os ids de outros sistemas. Sem documento, id_local fica vazio (lista manual).
-create table if not exists public.ponte_vinculo (
+create table if not exists public.jkponte_vinculo (
   id uuid primary key default gen_random_uuid(),
-  sigla text not null references public.ponte_conexao(sigla),
+  sigla text not null references public.jkponte_conexao(sigla),
   tipo text not null default 'cliente' check (tipo = 'cliente'),
   ref_externa text not null,
   id_local uuid references public.customers(id),
@@ -78,10 +78,10 @@ create table if not exists public.ponte_vinculo (
   criado_em timestamptz not null default now(),
   unique (sigla, tipo, ref_externa)
 );
-select public.attach_audit('public.ponte_vinculo');
+select public.attach_audit('public.jkponte_vinculo');
 
 -- Registro de eventos com erro e divergências. Só ids, tipo e mensagem curta: nunca nome, documento ou valores de cliente.
-create table if not exists public.ponte_log (
+create table if not exists public.jkponte_log (
   id bigint generated always as identity primary key,
   criado_em timestamptz not null default now(),
   sigla text not null,
@@ -90,26 +90,26 @@ create table if not exists public.ponte_log (
   referencia text,
   mensagem text not null
 );
-create index if not exists ix_ponte_log_data on public.ponte_log (criado_em desc);
+create index if not exists ix_jkponte_log_data on public.jkponte_log (criado_em desc);
 
 -- RLS: só quem tem 'admin' (view) lê; a escrita acontece por funções SQL e pelo servidor (service_role).
-alter table public.ponte_conexao enable row level security;
-alter table public.ponte_titulo enable row level security;
-alter table public.ponte_saida enable row level security;
-alter table public.ponte_entrada enable row level security;
-alter table public.ponte_vinculo enable row level security;
-alter table public.ponte_log enable row level security;
+alter table public.jkponte_conexao enable row level security;
+alter table public.jkponte_titulo enable row level security;
+alter table public.jkponte_saida enable row level security;
+alter table public.jkponte_entrada enable row level security;
+alter table public.jkponte_vinculo enable row level security;
+alter table public.jkponte_log enable row level security;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['ponte_conexao', 'ponte_titulo', 'ponte_saida', 'ponte_entrada', 'ponte_vinculo', 'ponte_log'] loop
+  foreach t in array array['jkponte_conexao', 'jkponte_titulo', 'jkponte_saida', 'jkponte_entrada', 'jkponte_vinculo', 'jkponte_log'] loop
     execute format('drop policy if exists p_select on public.%I', t);
     execute format('create policy p_select on public.%I for select to authenticated using (public.has_perm(''admin'', ''view''))', t);
   end loop;
 end $$;
 
-revoke all on public.ponte_conexao, public.ponte_titulo, public.ponte_saida, public.ponte_entrada, public.ponte_vinculo, public.ponte_log
+revoke all on public.jkponte_conexao, public.jkponte_titulo, public.jkponte_saida, public.jkponte_entrada, public.jkponte_vinculo, public.jkponte_log
   from anon, authenticated;
-grant select on public.ponte_conexao, public.ponte_titulo, public.ponte_saida, public.ponte_entrada, public.ponte_vinculo, public.ponte_log
+grant select on public.jkponte_conexao, public.jkponte_titulo, public.jkponte_saida, public.jkponte_entrada, public.jkponte_vinculo, public.jkponte_log
   to authenticated;

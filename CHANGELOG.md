@@ -6,10 +6,10 @@ Formato baseado em Keep a Changelog; versões semânticas.
 ### Adicionado
 - Ponte financeira (contrato v1, `docs/ponte-financeira.md` de `jkchopp/diskchopp_jk`): troca de clientes, títulos,
   pagamentos e estornos com DISK CHOPP e Gestão Multi Empresas. Não sincroniza pedidos, itens, produtos nem estoque.
-  - Envio pela caixa de saída (`ponte_saida`) gravada na mesma transação; novas tentativas em 1 min, 5 min, 30 min, 2 h e depois a cada 6 h.
-  - Recebimento com caixa de entrada (`ponte_entrada`, dedupe pelo id do evento); versão antiga do título é ignorada.
+  - Envio pela caixa de saída (`jkponte_saida`) gravada na mesma transação; novas tentativas em 1 min, 5 min, 30 min, 2 h e depois a cada 6 h.
+  - Recebimento com caixa de entrada (`jkponte_entrada`, dedupe pelo id do evento); versão antiga do título é ignorada.
   - Pagamento de outro sistema baixa o título local e o dono responde com o título atualizado; estorno só pelo sistema que registrou.
-  - Clientes casados pelo CNPJ/CPF; sem documento vão para a lista de vínculo manual (`ponte_vinculo`).
+  - Clientes casados pelo CNPJ/CPF; sem documento vão para a lista de vínculo manual (`jkponte_vinculo`).
   - Endpoints `POST /api/ponte/v1/eventos` e `GET /api/ponte/v1/titulos` com HMAC-SHA256; rotinas `cron/envio` (a cada 5 min) e `cron/conferencia` (03:17 de Brasília).
   - Tela "Ponte financeira" (Administração, só administrador): estado de cada sistema, fila, erros, reenvio, histórico completo e vínculo manual de clientes.
   - Migrations `20261228000100_ponte_base`, `20261228000200_ponte_saida`, `20261228000300_ponte_entrada`; testes `40_ponte_financeira.sql` e `src/domain/ponte/*.test.ts`.

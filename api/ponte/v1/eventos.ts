@@ -30,7 +30,7 @@ export async function POST(request: Request): Promise<Response> {
   const db = clienteServico();
   const resultados: { id: string; resultado: string; mensagem: string }[] = [];
   for (const evento of lote.eventos) {
-    const { data, error } = await db.rpc('ponte_aplicar_evento', { p_origem: origem, p_evento: evento });
+    const { data, error } = await db.rpc('jkponte_aplicar_evento', { p_origem: origem, p_evento: evento });
     if (error || !data) {
       // Falha de banco: 5xx para o remetente tentar o lote inteiro de novo (os já processados são ignorados pelo id).
       return resposta(503, { erro: 'Indisponível, tente novamente' });

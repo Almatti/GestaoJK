@@ -27,7 +27,7 @@ export async function GET(request: Request): Promise<Response> {
   const cursor = decodificarCursor(url.searchParams.get('cursor'));
   if (cursor === 'invalido') return resposta(400, { erro: 'Cursor inválido' });
 
-  const { data, error } = await clienteServico().rpc('ponte_titulos_para', {
+  const { data, error } = await clienteServico().rpc('jkponte_titulos_para', {
     p_desde: new Date(desde).toISOString(),
     p_apos: cursor?.ts ?? null,
     p_apos_ref: cursor?.ref ?? null,

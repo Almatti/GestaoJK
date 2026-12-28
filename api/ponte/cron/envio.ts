@@ -9,8 +9,8 @@ export async function GET(request: Request): Promise<Response> {
   const resumo: Record<string, unknown> = {};
 
   for (const sigla of SIGLAS_PEER) {
-    await db.from('ponte_conexao').update({ configurado: peerConfigurado(sigla) }).eq('sigla', sigla);
-    const { data: conexao } = await db.from('ponte_conexao').select('ativo').eq('sigla', sigla).single();
+    await db.from('jkponte_conexao').update({ configurado: peerConfigurado(sigla) }).eq('sigla', sigla);
+    const { data: conexao } = await db.from('jkponte_conexao').select('ativo').eq('sigla', sigla).single();
     if (!conexao?.ativo) { resumo[sigla] = 'inativo'; continue; }
     const segredo = segredoDoPeer(sigla);
     const url = urlDoPeer(sigla);
