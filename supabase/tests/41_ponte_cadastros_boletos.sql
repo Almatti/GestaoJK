@@ -1,5 +1,11 @@
 -- Ponte: clientes do DISK CHOPP (principal), ponto fixo × evento, boletos emitidos aqui e envio automático.
 \set QUIET on
+-- Simula o pg_net: cada chamada de net.http_post vira uma linha em net.chamadas (sem rede de verdade).
+create schema if not exists net;
+create table if not exists net.chamadas(id bigserial primary key, url text, headers jsonb, body jsonb);
+create or replace function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+  headers jsonb default '{}'::jsonb, timeout_milliseconds int default 2000) returns bigint
+language sql as $$ insert into net.chamadas(url, headers, body) values (url, headers, body) returning id $$;
 update jkponte_conexao set ativo = true;
 create temp table c41(k text primary key, v text);
 
