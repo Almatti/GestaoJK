@@ -54,5 +54,5 @@ Nunca no Git, no navegador ou em log. Não use prefixo `VITE_` nestas variáveis
 
 Passo a passo: gere senhas de 40+ caracteres; configure na Vercel deste sistema e nos outros dois com a mesma senha por par;
 publique; em Administração → Ponte financeira confirme "Não configurado" sumiu e clique em **Ativar**; depois **Enviar histórico completo**.
-Os crons (`vercel.json`) rodam o envio a cada 5 minutos e a conferência às 03:17 de Brasília (06:17 UTC).
+O cron de conferência roda às 03:17 de Brasília (06:17 UTC). O envio automático a cada 5 minutos não está em `vercel.json` porque o plano Hobby só aceita cron diário; no plano Pro, adicione `/api/ponte/cron/envio` com `*/5 * * * *`, ou chame a rota por um agendador externo com `Authorization: Bearer <CRON_SECRET>`.
 

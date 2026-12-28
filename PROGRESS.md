@@ -22,7 +22,7 @@ sem trilha de auditoria e algumas funções avançadas exibem aviso. Ao configur
   `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `PONTE_SEGREDO_DISKCHOPP`, `PONTE_URL_DISKCHOPP`, `PONTE_SEGREDO_MULTIEMPRESAS`,
   `PONTE_URL_MULTIEMPRESAS`; publicar; ativar o sistema na tela; enviar o histórico completo.
 - Limites conhecidos: `taxa` do boleto não existe no sistema (não é enviada); `numero` do título é derivado do id do pedido
-  (`JK-XXXXXXXX`), porque o número legível do pedido não está em coluna própria; o cron de 5 min exige plano Vercel com crons por minuto.
+  (`JK-XXXXXXXX`), porque o número legível do pedido não está em coluna própria; o plano Hobby só aceita cron diário: por isso o cron de envio (5 min) foi removido de `vercel.json` (o deploy falhava). Só a conferência diária roda sozinha. Para o envio automático, use plano Pro ou um agendador externo chamando `/api/ponte/cron/envio` com `CRON_SECRET`.
 - Outros sistemas (DISK CHOPP e Gestão Multi Empresas) não estão nesta sessão: a implementação aqui é só o lado JK GESTÃO.
 
 ## Servidor (Supabase) — CONFIGURADO em 26/11/2026
