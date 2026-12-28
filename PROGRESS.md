@@ -10,6 +10,9 @@ Limitações: dados por navegador (sem sincronização entre aparelhos), sem ane
 sem trilha de auditoria e algumas funções avançadas exibem aviso. Ao configurar o Supabase, ele passa a ter prioridade.
 
 ## Ponte financeira — IMPLEMENTADA no código, pendente de produção
+- Estado do banco de produção (vqklluhzbxngsjpopzxw): migrations 000100 a 000400 aplicadas com as conexões desligadas (`conexoes_ativas = 0`).
+- Pendente: aplicar `20261228000500_ponte_seguranca.sql` em produção e rodar o Security Advisor de novo.
+- Pendente: backup confirmado, contagem das tabelas do Multi, promoção do deploy, configuração de `PONTE_URL/SEGREDO_MULTIEMPRESAS`.
 - Contrato: `docs/ponte-financeira.md` (repositório `jkchopp/diskchopp_jk`), versão v1 com os eventos `produto.upsert` e `boleto.upsert`.
 - Escopo: clientes, títulos (com parcelas, boleto, pago/aberto), pagamentos, estornos e boletos. Pedidos, itens e estoque ficam de fora.
 - 28/12/2026 (migration `20261228000400_ponte_cadastros_boletos`, teste `41_ponte_cadastros_boletos.sql`):
