@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "build:local": "tsc -b && VITE_APP_MODE=local VITE_ROUTER=hash VITE_PWA=off vite build --base=./ --outDir dist-local",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit",
+    "typecheck": "tsc -b --noEmit && tsc -p tsconfig.server.json",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",

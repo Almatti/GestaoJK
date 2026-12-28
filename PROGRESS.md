@@ -9,6 +9,22 @@ tem PIN opcional, lembrete de backup semanal e **backup/restauração por arquiv
 Limitações: dados por navegador (sem sincronização entre aparelhos), sem anexos, sem perfis múltiplos reais,
 sem trilha de auditoria e algumas funções avançadas exibem aviso. Ao configurar o Supabase, ele passa a ter prioridade.
 
+## Ponte financeira — IMPLEMENTADA no código, pendente de produção
+- Contrato: `docs/ponte-financeira.md` (repositório `jkchopp/diskchopp_jk`, branch `preview`), versão v1. Contrato não alterado.
+- Escopo: clientes, títulos (com parcelas, boleto, pago/aberto), pagamentos e estornos. Pedidos, itens, produtos e estoque ficam de fora.
+- Código: `src/domain/ponte/` (assinatura, validação, configuração), `server/ponte/` (envio, conferência), `api/ponte/` (rotas e crons),
+  `src/features/admin/PontePage.tsx` (tela, só `admin`).
+- Banco: migrations `20261228000100`–`000300`, teste `supabase/tests/40_ponte_financeira.sql` (passa em `npm run test:db`).
+- Decisões aplicadas (aprovadas): valores enviados são só o principal (juros e multa ficam locais); título = pedido/OS/parcela avulsa;
+  cancelar pedido local mantém os títulos (não emite `titulo.cancelado`); pagamento só é enviado quando conferido;
+  título de outro sistema é espelho e não emite boleto; endpoints em Vercel Functions (`/api/ponte/v1/*`).
+- Não feito ainda (depende de ação do usuário): aplicar as migrations em produção (`vqklluhzbxngsjpopzxw`); definir na Vercel
+  `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `PONTE_SEGREDO_DISKCHOPP`, `PONTE_URL_DISKCHOPP`, `PONTE_SEGREDO_MULTIEMPRESAS`,
+  `PONTE_URL_MULTIEMPRESAS`; publicar; ativar o sistema na tela; enviar o histórico completo.
+- Limites conhecidos: `taxa` do boleto não existe no sistema (não é enviada); `numero` do título é derivado do id do pedido
+  (`JK-XXXXXXXX`), porque o número legível do pedido não está em coluna própria; o cron de 5 min exige plano Vercel com crons por minuto.
+- Outros sistemas (DISK CHOPP e Gestão Multi Empresas) não estão nesta sessão: a implementação aqui é só o lado JK GESTÃO.
+
 ## Servidor (Supabase) — CONFIGURADO em 26/11/2026
 - Projeto **Almatti's Project** (`vqklluhzbxngsjpopzxw`, São Paulo/sa-east-1). Tabelas antigas vazias removidas com aprovação.
 - 12 migrations aplicadas (0100–1200): 91 tabelas, todas com RLS; 318 permissões; agendamento diário `jk-run-automations`

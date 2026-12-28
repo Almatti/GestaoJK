@@ -78,6 +78,7 @@ const Integrations = p(() => import('@/features/admin/IntegrationsPage'), 'Integ
 const Settings = p(() => import('@/features/admin/SettingsPage'), 'SettingsPage');
 const Audit = p(() => import('@/features/admin/AuditPage'), 'AuditPage');
 const Backups = p(() => import('@/features/admin/BackupsPage'), 'BackupsPage');
+const Ponte = p(() => import('@/features/admin/PontePage'), 'PontePage');
 
 function Guard({ resource, children }: { resource: Resource; children: ReactNode }) {
   const { can } = useAuth();
@@ -156,6 +157,7 @@ const router = createRouter([
       { path: '/planejamento', element: g('estrategia', <Planning />) },
       { path: '/admin/usuarios', element: g('admin', <Users />) },
       { path: '/admin/automacoes', element: g('automacoes', <Automations />) },
+      { path: '/admin/ponte', element: g('admin', <Ponte />) },
       { path: '/admin/modelos', element: g('automacoes', <Templates />) },
       { path: '/admin/integracoes', element: g('admin', <Integrations />) },
       { path: '/admin/configuracoes', element: g('admin', <Settings />) },

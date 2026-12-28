@@ -74,6 +74,7 @@ export const NAVIGATION: NavGroup[] = [
     { label: 'Usuários e permissões', to: '/admin/usuarios', icon: UserCog, resource: 'admin' },
     { label: 'Automações', to: '/admin/automacoes', icon: Zap, resource: 'automacoes' },
     { label: 'Modelos de mensagens', to: '/admin/modelos', icon: MessageSquareText, resource: 'automacoes' },
+    { label: 'Ponte financeira', to: '/admin/ponte', icon: ArrowLeftRight, resource: 'admin' },
     { label: 'Integrações', to: '/admin/integracoes', icon: Plug, resource: 'admin' },
     { label: 'Configurações', to: '/admin/configuracoes', icon: Settings, resource: 'admin' },
     { label: 'Auditoria', to: '/admin/auditoria', icon: History, resource: 'admin' },

@@ -3,7 +3,11 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!assets/|icons/|legal/|ocr/|sw.js|workbox-|manifest.webmanifest|favicon.svg).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/|assets/|icons/|legal/|ocr/|sw.js|workbox-|manifest.webmanifest|favicon.svg).*)", "destination": "/index.html" }],
+  "crons": [
+    { "path": "/api/ponte/cron/envio", "schedule": "*/5 * * * *" },
+    { "path": "/api/ponte/cron/conferencia", "schedule": "17 6 * * *" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

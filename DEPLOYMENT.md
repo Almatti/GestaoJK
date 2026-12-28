@@ -40,3 +40,19 @@ Crie um segundo projeto no Cloudflare Pages com `VITE_APP_MODE=demo` (sem variá
 
 ## Atualizações
 Novas versões: merge na branch principal → Cloudflare publica; o PWA mostra "Nova versão disponível" e o usuário decide quando atualizar. Mudanças de banco sempre por nova migration.
+
+## Ponte financeira — variáveis de ambiente (só no servidor, Vercel)
+Nunca no Git, no navegador ou em log. Não use prefixo `VITE_` nestas variáveis.
+
+| Variável | Para que serve |
+|---|---|
+| `SUPABASE_URL` | URL do projeto (pode ser a mesma de `VITE_SUPABASE_URL`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Chave de serviço, usada só pelas rotas `/api/ponte/*` |
+| `CRON_SECRET` | Protege as rotas de cron (`/api/ponte/cron/*`). Mínimo 16 caracteres |
+| `PONTE_SEGREDO_DISKCHOPP` / `PONTE_URL_DISKCHOPP` | Senha compartilhada e endereço do DISK CHOPP (sem `/api/...`) |
+| `PONTE_SEGREDO_MULTIEMPRESAS` / `PONTE_URL_MULTIEMPRESAS` | Idem para a Gestão Multi Empresas |
+
+Passo a passo: gere senhas de 40+ caracteres; configure na Vercel deste sistema e nos outros dois com a mesma senha por par;
+publique; em Administração → Ponte financeira confirme "Não configurado" sumiu e clique em **Ativar**; depois **Enviar histórico completo**.
+Os crons (`vercel.json`) rodam o envio a cada 5 minutos e a conferência às 03:17 de Brasília (06:17 UTC).
+

@@ -4,6 +4,17 @@ Formato baseado em Keep a Changelog; versões semânticas.
 
 ## [Não lançado]
 ### Adicionado
+- Ponte financeira (contrato v1, `docs/ponte-financeira.md` de `jkchopp/diskchopp_jk`): troca de clientes, títulos,
+  pagamentos e estornos com DISK CHOPP e Gestão Multi Empresas. Não sincroniza pedidos, itens, produtos nem estoque.
+  - Envio pela caixa de saída (`ponte_saida`) gravada na mesma transação; novas tentativas em 1 min, 5 min, 30 min, 2 h e depois a cada 6 h.
+  - Recebimento com caixa de entrada (`ponte_entrada`, dedupe pelo id do evento); versão antiga do título é ignorada.
+  - Pagamento de outro sistema baixa o título local e o dono responde com o título atualizado; estorno só pelo sistema que registrou.
+  - Clientes casados pelo CNPJ/CPF; sem documento vão para a lista de vínculo manual (`ponte_vinculo`).
+  - Endpoints `POST /api/ponte/v1/eventos` e `GET /api/ponte/v1/titulos` com HMAC-SHA256; rotinas `cron/envio` (a cada 5 min) e `cron/conferencia` (03:17 de Brasília).
+  - Tela "Ponte financeira" (Administração, só administrador): estado de cada sistema, fila, erros, reenvio, histórico completo e vínculo manual de clientes.
+  - Migrations `20261228000100_ponte_base`, `20261228000200_ponte_saida`, `20261228000300_ponte_entrada`; testes `40_ponte_financeira.sql` e `src/domain/ponte/*.test.ts`.
+  - Peers começam desativados: nada é enviado até a configuração das variáveis e a ativação na tela.
+### Adicionado
 - Grupo de tamanhos agora usa preço por litro: R$ 10,00/L em 30 L = R$ 300,00 e em 50 L = R$ 500,00.
   Migration `20261208000500_size_group_price_per_liter` converte os grupos existentes (os valores já eram por litro).
 - Botão "Excluir" nos preços personalizados do cliente (por tamanho, por litro e por grupo), com confirmação.
