@@ -4,6 +4,12 @@ Formato baseado em Keep a Changelog; versões semânticas.
 
 ## [Não lançado]
 ### Adicionado
+- Ponte com o DISK CHOPP em tempo real:
+  - Clientes do DISK CHOPP são criados e atualizados aqui automaticamente, respeitando ponto fixo × evento
+    (mesmo CNPJ nos dois tipos vira segmento "Ambos").
+  - Boleto gerado aqui para um pedido do DISK CHOPP vai automaticamente para o DISK CHOPP (`boleto.upsert`).
+  - Envio na hora: o banco avisa o servidor (`/api/ponte/acordar`) assim que algo entra na fila; novas tentativas a cada 2 min.
+  - Migration `20261228000400_ponte_cadastros_boletos`, teste `41_ponte_cadastros_boletos.sql`.
 - Ponte financeira (contrato v1, `docs/ponte-financeira.md` de `jkchopp/diskchopp_jk`): troca de clientes, títulos,
   pagamentos e estornos com DISK CHOPP e Gestão Multi Empresas. Não sincroniza pedidos, itens, produtos nem estoque.
   - Envio pela caixa de saída (`jkponte_saida`) gravada na mesma transação; novas tentativas em 1 min, 5 min, 30 min, 2 h e depois a cada 6 h.

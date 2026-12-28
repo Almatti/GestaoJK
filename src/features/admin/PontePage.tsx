@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useList, db, useInvalidateAll } from '@/data/hooks';
 import type { Row } from '@/data/types';
@@ -34,6 +34,19 @@ export function PontePage() {
   const logs = useList<Row>('jkponte_log', { order: [{ column: 'criado_em', ascending: false }], range: [0, 99] }, { enabled: modo === 'supabase' });
   const vinculos = useList<Row>('jkponte_vinculo', { order: [{ column: 'criado_em', ascending: false }], range: [0, 499] }, { enabled: modo === 'supabase' });
   const clientes = useList<Row>('customers', { select: 'id,name,document', order: [{ column: 'name' }], range: [0, 999] }, { enabled: modo === 'supabase' });
+  const config = useList<Row>('jkponte_config', {}, { enabled: modo === 'supabase' });
+  const urlLocal = config.data?.rows?.[0]?.url_local ? String(config.data.rows[0].url_local) : null;
+
+  // Envio automático: o banco precisa saber o endereço deste sistema para avisar o servidor.
+  // O administrador abrindo esta tela informa o endereço em uso (só https).
+  const registrou = useRef(false);
+  useEffect(() => {
+    if (modo !== 'supabase' || !podeEditar || !config.data || registrou.current) return;
+    const origem = window.location.origin;
+    if (!origem.startsWith('https://') || origem === urlLocal) return;
+    registrou.current = true;
+    db().rpc('jkponte_definir_url', { p_url: origem }).then(() => config.refetch?.(), () => undefined);
+  }, [modo, podeEditar, config, urlLocal]);
 
   if (modo !== 'supabase') {
     return (
@@ -69,7 +82,7 @@ export function PontePage() {
         actions={
           <div className="flex flex-wrap gap-2">
             {podeEditar && (conexoes.data?.rows ?? []).some((c) => Boolean(c.ativo)) && (
-              <Button variant="secondary" onClick={() => acao('jkponte_enviar_historico', {}, 'Histórico enfileirado. Ele é enviado nos próximos minutos.')}>
+              <Button variant="secondary" onClick={() => acao('jkponte_enviar_historico', {}, 'Histórico enfileirado. O envio começa em instantes.')}>
                 Enviar histórico completo
               </Button>
             )}
@@ -114,6 +127,19 @@ export function PontePage() {
           );
         })}
       </div>
+
+      <Card className="mt-5" title="Envio automático">
+        {urlLocal ? (
+          <p className="text-sm text-ink-600">
+            Ligado. Assim que um cliente, título, pagamento ou boleto muda, o banco avisa o servidor ({urlLocal}) e o envio sai na hora.
+            Se o outro sistema estiver fora do ar, novas tentativas acontecem sozinhas a cada 2 minutos.
+          </p>
+        ) : (
+          <Alert tone="warning" title="Aguardando o endereço deste sistema">
+            Abra esta tela pelo endereço oficial do JK GESTÃO (https://…) com um usuário administrador para ligar o envio automático.
+          </Alert>
+        )}
+      </Card>
 
       <Card className="mt-5" title="Fila de envio" action={
         <span className="text-sm text-ink-500">
@@ -161,7 +187,7 @@ export function PontePage() {
                 <li key={id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="text-sm">
                     <div className="font-medium">{NOME_PEER[String(v.sigla)] ?? String(v.sigla)}</div>
-                    <div className="text-ink-500">Referência: {String(v.ref_externa)}{v.documento ? '' : ' · sem documento'}</div>
+                    <div className="text-ink-500">Referência: {String(v.ref_externa)}{v.documento ? '' : ' · sem documento'}{v.tipo_cliente ? ` · ${v.tipo_cliente === 'evento' ? 'Evento' : 'Ponto fixo'}` : ''}</div>
                   </div>
                   {podeEditar && (
                     <div className="flex gap-2">

@@ -10,20 +10,29 @@ Limitações: dados por navegador (sem sincronização entre aparelhos), sem ane
 sem trilha de auditoria e algumas funções avançadas exibem aviso. Ao configurar o Supabase, ele passa a ter prioridade.
 
 ## Ponte financeira — IMPLEMENTADA no código, pendente de produção
-- Contrato: `docs/ponte-financeira.md` (repositório `jkchopp/diskchopp_jk`, branch `preview`), versão v1. Contrato não alterado.
-- Escopo: clientes, títulos (com parcelas, boleto, pago/aberto), pagamentos e estornos. Pedidos, itens, produtos e estoque ficam de fora.
+- Contrato: `docs/ponte-financeira.md` (repositório `jkchopp/diskchopp_jk`), versão v1 com os eventos `produto.upsert` e `boleto.upsert`.
+- Escopo: clientes, títulos (com parcelas, boleto, pago/aberto), pagamentos, estornos e boletos. Pedidos, itens e estoque ficam de fora.
+- 28/12/2026 (migration `20261228000400_ponte_cadastros_boletos`, teste `41_ponte_cadastros_boletos.sql`):
+  - DISK CHOPP é o sistema principal do cliente: cria e ATUALIZA aqui (por versão). `tipo` ponto_fixo/evento (aceita "eventual").
+    Mesmo CNPJ com cadastro de ponto fixo e de evento no DISK CHOPP = um cliente aqui com segmento `ambos`;
+    os dados vêm do ponto fixo, o de evento só completa campos vazios.
+  - Boleto gerado aqui numa parcela espelho (título do DISK CHOPP) sai como `boleto.upsert` só para o dono do título
+    (linha digitável, código de barras, nosso número, vencimento, valor, situação). Pedido pago no DISK CHOPP liquida o boleto daqui.
+  - Envio na hora sem cron pago: gatilho em `jkponte_saida` chama `POST /api/ponte/acordar` via pg_net (uma vez por transação),
+    com segredo gerado no banco (`integration_secrets` 'ponte'); pg_cron `jk-ponte-envio` a cada 2 min para novas tentativas.
+    O endereço do sistema (`jkponte_config.url_local`) é gravado quando um administrador abre a tela da ponte por https.
+  - `produto.upsert` do DISK CHOPP: ainda ignorado aqui (responde "ignorado"); mapear para produtos/tamanhos é a próxima etapa.
 - Código: `src/domain/ponte/` (assinatura, validação, configuração), `server/ponte/` (envio, conferência), `api/ponte/` (rotas e crons),
   `src/features/admin/PontePage.tsx` (tela, só `admin`).
 - Banco: migrations `20261228000100`–`000300`, teste `supabase/tests/40_ponte_financeira.sql` (passa em `npm run test:db`).
 - Decisões aplicadas (aprovadas): valores enviados são só o principal (juros e multa ficam locais); título = pedido/OS/parcela avulsa;
   cancelar pedido local mantém os títulos (não emite `titulo.cancelado`); pagamento só é enviado quando conferido;
-  título de outro sistema é espelho e não emite boleto; endpoints em Vercel Functions (`/api/ponte/v1/*`).
+  título de outro sistema é espelho e não muda valores (mas pode ter boleto emitido aqui, que vai para o dono); endpoints em Vercel Functions (`/api/ponte/v1/*`).
 - Não feito ainda (depende de ação do usuário): aplicar as migrations em produção (`vqklluhzbxngsjpopzxw`); definir na Vercel
   `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `PONTE_SEGREDO_DISKCHOPP`, `PONTE_URL_DISKCHOPP`, `PONTE_SEGREDO_MULTIEMPRESAS`,
   `PONTE_URL_MULTIEMPRESAS`; publicar; ativar o sistema na tela; enviar o histórico completo.
 - Limites conhecidos: `taxa` do boleto não existe no sistema (não é enviada); `numero` do título é derivado do id do pedido
-  (`JK-XXXXXXXX`), porque o número legível do pedido não está em coluna própria; o plano Hobby só aceita cron diário: por isso o cron de envio (5 min) foi removido de `vercel.json` (o deploy falhava). Só a conferência diária roda sozinha. Para o envio automático, use plano Pro ou um agendador externo chamando `/api/ponte/cron/envio` com `CRON_SECRET`.
-- Outros sistemas (DISK CHOPP e Gestão Multi Empresas) não estão nesta sessão: a implementação aqui é só o lado JK GESTÃO.
+  (`JK-XXXXXXXX`), porque o número legível do pedido não está em coluna própria; o plano Hobby só aceita cron diário, então o envio automático é feito pelo próprio banco (pg_net + pg_cron), não pela Vercel.
 
 ## Servidor (Supabase) — CONFIGURADO em 26/11/2026
 - Projeto **Almatti's Project** (`vqklluhzbxngsjpopzxw`, São Paulo/sa-east-1). Tabelas antigas vazias removidas com aprovação.

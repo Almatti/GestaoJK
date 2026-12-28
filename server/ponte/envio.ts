@@ -2,8 +2,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { assinar } from '../../src/domain/ponte/assinatura';
 import { LIMITE_LOTE } from '../../src/domain/ponte/eventos';
-import { SIGLA_LOCAL, type SiglaPeer } from '../../src/domain/ponte/configuracao';
-import { agoraSegundos } from './servidor';
+import { SIGLA_LOCAL, SIGLAS_PEER, type SiglaPeer } from '../../src/domain/ponte/configuracao';
+import { agoraSegundos, peerConfigurado, segredoDoPeer, urlDoPeer } from './servidor';
 
 export type ResumoEnvio = { enviados: number; falha: string | null };
 
@@ -61,4 +61,28 @@ export async function enviarPendentes(
   }
   const { data } = await registrar(resultados, null);
   return { enviados: Number((data as { enviados?: number } | null)?.enviados ?? 0), falha: null };
+}
+
+/** Envia a fila de todos os peers ativos (usado pelo cron e pelo aviso do banco). Repete enquanto houver lote cheio. */
+export async function enviarParaTodos(db: SupabaseClient): Promise<Record<string, unknown>> {
+  const resumo: Record<string, unknown> = {};
+  for (const sigla of SIGLAS_PEER) {
+    await db.from('jkponte_conexao').update({ configurado: peerConfigurado(sigla) }).eq('sigla', sigla);
+    const { data: conexao } = await db.from('jkponte_conexao').select('ativo').eq('sigla', sigla).single();
+    if (!conexao?.ativo) { resumo[sigla] = 'inativo'; continue; }
+    const segredo = segredoDoPeer(sigla);
+    const url = urlDoPeer(sigla);
+    if (!segredo || !url) { resumo[sigla] = 'não configurado'; continue; }
+    let total = 0;
+    let falha: string | null = null;
+    // Até 20 lotes (2.000 eventos) por chamada; o resto segue no próximo aviso ou na rotina de 2 minutos.
+    for (let i = 0; i < 20; i++) {
+      const r = await enviarPendentes(db, sigla, url, segredo);
+      total += r.enviados;
+      falha = r.falha;
+      if (r.falha || r.enviados < LIMITE_LOTE) break;
+    }
+    resumo[sigla] = { enviados: total, falha };
+  }
+  return resumo;
 }
