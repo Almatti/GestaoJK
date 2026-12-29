@@ -4,6 +4,7 @@ Formato baseado em Keep a Changelog; versões semânticas.
 
 ## [Não lançado]
 ### Corrigido
+- Tela de boletos: boleto pago mostra a data do pagamento (ex.: "pago em 17/12/2026") na coluna de situação e no detalhe.
 - Recuperação de senha: o link do e-mail agora abre a página `/redefinir-senha`, onde a pessoa define a nova senha (antes a página não existia e o link caía na tela inicial).
 - Teste `41_ponte_cadastros_boletos.sql`: simula o `pg_net` com gravador de chamadas (antes lia uma tabela inexistente).
 

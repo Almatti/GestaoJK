@@ -39,6 +39,7 @@ function boletoSituation(b: Row, r: Row | undefined, protest: ProtestStatus, hol
   const def = BOLETO_STATUS[key];
   const extra: string[] = [];
   if ((key === 'pago' || key === 'pago_em_protesto') && r?.payment_method) extra.push(`recebido via ${METHOD_LABEL[String(r.payment_method)] ?? String(r.payment_method)}`);
+  if ((key === 'pago' || key === 'pago_em_protesto') && r?.paid_at) extra.push(`pago em ${formatDateBR(String(r.paid_at))}`);
   if (key === 'vencido') extra.push(`${diffDays(due, todaySP())} dia(s) de atraso`);
   if (key === 'em_aberto' && r?.status === 'parcialmente_pago') extra.push('pagamento parcial');
   if ((key === 'protesto' || key === 'pago_em_protesto') && protest) extra.push(`cartório: ${PROTEST_STATUS[protest]}`);
